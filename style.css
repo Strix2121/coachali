@@ -332,3 +332,16 @@ body.trainee-mode .navbar{display:none}
   .rr-actions{flex:1 1 100%;justify-content:flex-end}
 }
 @media (max-width:768px){.roster-summary{grid-template-columns:repeat(2,1fr)}}
+
+/* ===== إعدادات المدرب + تنبيه الخاملين ===== */
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.2rem;align-items:start}
+.settings-grid h3 i{color:var(--primary);margin-inline-end:.4rem}
+.lbl{display:block;margin-bottom:.5rem;font-size:.88rem;color:var(--text-muted);font-weight:600}
+.logo-picker{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+.logo-opt{height:54px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--border-color);font-size:1.2rem;color:var(--text-muted)}
+.logo-opt:hover{border-color:var(--primary);color:#fff}
+.logo-opt.active{background:linear-gradient(135deg,var(--primary),var(--violet));color:#fff;border-color:transparent;box-shadow:0 10px 24px -8px var(--glow)}
+.idle-alert{background:rgba(255,184,77,.09);border:1px solid rgba(255,184,77,.4);border-radius:22px;padding:1rem 1.2rem;margin-bottom:1.4rem}
+.ia-head{display:flex;align-items:center;gap:.6rem;color:var(--warning);margin-bottom:.4rem}
+.ia-row{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.55rem 0;border-top:1px dashed rgba(255,184,77,.25);flex-wrap:wrap}
+.t-coach{display:block;color:var(--primary);font-weight:700;font-size:.8rem}

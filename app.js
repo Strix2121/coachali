@@ -535,6 +535,7 @@ async function renderCoachDashboard() {
     renderLogFilter();
     renderLogs();
     renderRoster();
+    renderIdleAlert();
 
     document.getElementById('join-requests-list').innerHTML = requests.length === 0 
         ? '<p class="text-muted">لا توجد طلبات اشتراك جديدة.</p>'
@@ -553,10 +554,9 @@ async function renderCoachDashboard() {
 window.switchCoachTab = (tabName, btn) => {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    document.getElementById('coach-stats-tab').classList.add('hidden');
-    document.getElementById('coach-clients-tab').classList.add('hidden');
-    document.getElementById('coach-requests-tab').classList.add('hidden');
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
     document.getElementById(`coach-${tabName}-tab`).classList.remove('hidden');
+    if (tabName === 'settings') fillSettingsForm();
 };
 
 window.handleAddClient = async (e) => {
@@ -835,7 +835,8 @@ window.removeCurrentDay = async () => {
 // ========================================================
 // إحصائيات وسعرات (المتدرب + المدرب)
 // ========================================================
-const DEF_T = { kcal: 2200, p: 160, c: 250, f: 70 };
+const DEF_T0 = { kcal: 2200, p: 160, c: 250, f: 70 };
+let DEF_T = { ...DEF_T0 };
 const getTargets = (u) => ({ ...DEF_T, ...(u?.targets || {}) });
 const num = (v) => parseFloat(v) || 0;
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -977,7 +978,7 @@ function traineeStats(u) {
     const n7 = coachData.nut.filter(n => n.traineeId === u.id && n.date >= cutoff && n.kcal > 0);
     return { total: ls.length, s7: l7.length, last: ls[0]?.timestamp || 0, avg: n7.length ? Math.round(n7.reduce((a, n) => a + n.kcal, 0) / n7.length) : 0 };
 }
-const statusOf = (st) => st.total === 0 ? 'new' : st.s7 === 0 ? 'idle' : 'active';
+const statusOf = (st) => st.total === 0 ? 'new' : (Date.now() - st.last > (SETTINGS.idleDays || 7) * 864e5 ? 'idle' : 'active');
 
 window.setRosterFilter = (k, v) => { rosterFilter[k] = v; renderRoster(); };
 
@@ -988,7 +989,7 @@ function renderRoster() {
     cnt.none = cnt.all - cnt.male - cnt.female;
     const chip = (k, l, n) => `<button class="fchip ${f.gender === k ? 'active' : ''}" onclick="setRosterFilter('gender','${k}')">${l} <b>${n}</b></button>`;
     document.getElementById('roster-chips').innerHTML = chip('all', 'الكل', cnt.all) + chip('male', '<i class="fa-solid fa-mars"></i> ذكور', cnt.male) + chip('female', '<i class="fa-solid fa-venus"></i> إناث', cnt.female) + (cnt.none ? chip('none', 'غير محدد', cnt.none) : '');
-    document.getElementById('roster-summary').innerHTML = [['المشتركون', cnt.all, 'fa-users'], ['ذكور', cnt.male, 'fa-mars'], ['إناث', cnt.female, 'fa-venus'], ['خاملون (٧ أيام)', rows.filter(r => r.status === 'idle').length, 'fa-bed']]
+    document.getElementById('roster-summary').innerHTML = [['المشتركون', cnt.all, 'fa-users'], ['ذكور', cnt.male, 'fa-mars'], ['إناث', cnt.female, 'fa-venus'], [`خاملون (${SETTINGS.idleDays || 7} أيام)`, rows.filter(r => r.status === 'idle').length, 'fa-bed']]
         .map(([l, v, i]) => `<div class="rs"><i class="fa-solid ${i}"></i><strong>${v}</strong><span>${l}</span></div>`).join('');
     const q = f.q.trim().toLowerCase();
     const list = rows.filter(r =>
@@ -1064,3 +1065,79 @@ window.renderLogs = () => {
                 ${log.note ? `<p class="text-muted">ملاحظة المتدرب: <em>${esc(log.note)}</em></p>` : ''}
             </div>`).join('');
 };
+
+
+// ========================================================
+// إعدادات المدرب: الهوية، كلمة المرور، تنبيه الخاملين، أهداف افتراضية
+// ========================================================
+let SETTINGS = { siteName: 'كوتش برو', logoIcon: 'fa-bolt', coachName: '', idleDays: 7, defaults: {} };
+const LOGO_ICONS = ['fa-bolt', 'fa-dumbbell', 'fa-heart-pulse', 'fa-fire', 'fa-trophy', 'fa-medal', 'fa-person-running', 'fa-crown'];
+
+function applySettings() {
+    const st = SETTINGS;
+    document.title = `${st.siteName} | منصة التدريب الشخصي والمتابعة الذكية`;
+    document.querySelectorAll('.logo').forEach(l => l.innerHTML = `<i class="fa-solid ${esc(st.logoIcon)}"></i> <span>${esc(st.siteName)}</span>`);
+    document.querySelectorAll('.site-name').forEach(e => e.textContent = st.siteName);
+    const tc = document.getElementById('t-coach');
+    if (tc) tc.textContent = st.coachName ? `مدربك: ${st.coachName}` : '';
+    DEF_T = { ...DEF_T0, ...(st.defaults || {}) };
+}
+async function loadSettings() {
+    try {
+        const snap = await getDoc(doc(db, "settings", "site"));
+        if (snap.exists()) SETTINGS = { ...SETTINGS, ...snap.data() };
+    } catch (e) {}
+    applySettings();
+}
+function renderLogoPicker() {
+    document.getElementById('logo-picker').innerHTML = LOGO_ICONS.map(ic =>
+        `<button class="logo-opt ${ic === SETTINGS.logoIcon ? 'active' : ''}" onclick="pickLogo('${ic}')"><i class="fa-solid ${ic}"></i></button>`).join('');
+}
+window.pickLogo = (ic) => { SETTINGS.logoIcon = ic; renderLogoPicker(); applySettings(); };
+function fillSettingsForm() {
+    document.getElementById('set-site').value = SETTINGS.siteName;
+    document.getElementById('set-coach').value = SETTINGS.coachName || '';
+    document.getElementById('set-idle').value = String(SETTINGS.idleDays || 7);
+    ['kcal', 'p', 'c', 'f'].forEach(k => document.getElementById('df-' + k).value = SETTINGS.defaults?.[k] ?? '');
+    document.getElementById('pw-warning').classList.toggle('hidden', currentUser.pass !== '123');
+    renderLogoPicker();
+}
+window.saveSettings = async () => {
+    const g = (id) => document.getElementById(id).value;
+    const defaults = {};
+    ['kcal', 'p', 'c', 'f'].forEach(k => { const v = parseInt(g('df-' + k)); if (v > 0) defaults[k] = v; });
+    const next = { siteName: g('set-site').trim() || 'كوتش برو', coachName: g('set-coach').trim(), logoIcon: SETTINGS.logoIcon, idleDays: parseInt(g('set-idle')) || 7, defaults };
+    try {
+        await setDoc(doc(db, "settings", "site"), next);
+        SETTINGS = next; applySettings(); renderRoster(); renderIdleAlert();
+        showToast("تم حفظ الإعدادات");
+    } catch (e) { showErr("تعذر الحفظ: " + e.message); }
+};
+window.changeCoachPass = async () => {
+    const g = (id) => document.getElementById(id).value;
+    if (g('pw-cur') !== currentUser.pass) return showErr("كلمة المرور الحالية غير صحيحة");
+    if (g('pw-new').length < 4) return showErr("كلمة المرور الجديدة قصيرة (٤ أحرف على الأقل)");
+    if (g('pw-new') !== g('pw-conf')) return showErr("تأكيد كلمة المرور غير مطابق");
+    try {
+        await setDoc(doc(db, "users", currentUser.id), { pass: g('pw-new') }, { merge: true });
+        currentUser.pass = g('pw-new');
+        ['pw-cur', 'pw-new', 'pw-conf'].forEach(i => document.getElementById(i).value = '');
+        document.getElementById('pw-warning').classList.add('hidden');
+        showToast("تم تغيير كلمة المرور");
+    } catch (e) { showErr("تعذر التغيير: " + e.message); }
+};
+
+// ---- تنبيه الخاملين ----
+function renderIdleAlert() {
+    const el = document.getElementById('idle-alert'), d = SETTINGS.idleDays || 7;
+    const idle = coachData.trainees.map(u => ({ u, st: traineeStats(u) })).filter(r => statusOf(r.st) === 'idle');
+    el.innerHTML = idle.length ? `<div class="idle-alert"><div class="ia-head"><i class="fa-solid fa-bell"></i><strong>${idle.length} مشتركين لم يتمرنوا منذ أكثر من ${d} أيام</strong></div>
+        ${idle.map(({ u, st }) => `<div class="ia-row"><span><strong>${esc(u.name)}</strong> · آخر نشاط: ${ago(st.last)}</span><button class="btn-secondary btn-sm" data-id="${esc(u.id)}" onclick="copyReminder(this.dataset.id)"><i class="fa-regular fa-copy"></i> نسخ رسالة تذكير</button></div>`).join('')}</div>` : '';
+}
+window.copyReminder = async (id) => {
+    const u = findT(id); if (!u) return;
+    const msg = `مرحباً ${u.name} 👋\nلاحظت أنك لم تسجّل تمرينك منذ فترة، كيف الأمور؟ جاهز نرجع على البرنامج؟ 💪${SETTINGS.coachName ? '\n— ' + SETTINGS.coachName : ''}`;
+    try { await navigator.clipboard.writeText(msg); showToast("تم نسخ رسالة التذكير"); } catch (e) { showErr("تعذر النسخ"); }
+};
+
+if (FIREBASE_READY) loadSettings();

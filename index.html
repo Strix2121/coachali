@@ -55,7 +55,7 @@
 
         <section id="about" class="section">
             <div class="section-header-center">
-                <h2 class="section-title">لماذا نظام كوتش برو؟</h2>
+                <h2 class="section-title">لماذا نظام <span class="site-name">كوتش برو</span>؟</h2>
                 <p>أدوات احترافية مصممة لنتائج قابلة للقياس</p>
             </div>
             <div class="features-grid">
@@ -187,7 +187,7 @@
         </section>
 
         <footer class="footer">
-            <p>جميع الحقوق محفوظة &copy; ٢٠٢٦ كوتش برو للتدريب الرياضي</p>
+            <p>جميع الحقوق محفوظة &copy; ٢٠٢٦ <span class="site-name">كوتش برو</span> للتدريب الرياضي</p>
         </footer>
     </main>
 
@@ -285,7 +285,7 @@
         <header class="t-head">
             <div class="t-brand">
                 <div class="t-logo"><i class="fa-solid fa-heart-pulse"></i></div>
-                <div><h1>برنامجي التدريبي</h1><span id="t-date"></span></div>
+                <div><h1>برنامجي التدريبي</h1><span id="t-date"></span><span id="t-coach" class="t-coach"></span></div>
             </div>
             <div class="t-actions">
                 <button class="t-start" id="t-start-btn" onclick="toggleSession()"><i class="fa-solid fa-play"></i> <span>ابدأ التمرين</span></button>
@@ -397,10 +397,12 @@
                 <button class="tab-btn active" onclick="switchCoachTab('stats', this)"><i class="fa-solid fa-chart-pie"></i> الإحصائيات والسجلات</button>
                 <button class="tab-btn" onclick="switchCoachTab('clients', this)"><i class="fa-solid fa-users"></i> المشتركين والبرامج</button>
                 <button class="tab-btn" onclick="switchCoachTab('requests', this)"><i class="fa-solid fa-bell"></i> طلبات الاشتراك <span id="req-count-badge" class="badge-pill">0</span></button>
+                <button class="tab-btn" onclick="switchCoachTab('settings', this)"><i class="fa-solid fa-gear"></i> الإعدادات</button>
             </div>
 
             <!-- تبويب الإحصائيات والسجلات -->
             <div id="coach-stats-tab" class="tab-content">
+                <div id="idle-alert"></div>
                 <div class="stats-grid">
                     <div class="stat-card">
                         <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
@@ -503,6 +505,41 @@
                 <h3>طلبات الاشتراك الجديدة من الموقع</h3>
                 <div id="join-requests-list" class="clients-grid mt-1"></div>
             </div>
+
+            <!-- تبويب الإعدادات -->
+            <div id="coach-settings-tab" class="tab-content hidden">
+                <div id="pw-warning" class="idle-alert hidden"><div class="ia-head"><i class="fa-solid fa-triangle-exclamation"></i><strong>كلمة مرور المدرب ما زالت الافتراضية (123) — غيّرها من الأسفل</strong></div></div>
+                <div class="settings-grid">
+                    <div class="card">
+                        <h3><i class="fa-solid fa-palette"></i> هوية الموقع</h3>
+                        <div class="form-group mt-1"><label>اسم الموقع</label><input type="text" id="set-site" maxlength="30"></div>
+                        <div class="form-group"><label>اسم المدرب (يظهر للمتدربين)</label><input type="text" id="set-coach" maxlength="40" placeholder="مثال: الكابتن علي"></div>
+                        <label class="lbl">شعار الموقع</label>
+                        <div class="logo-picker" id="logo-picker"></div>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fa-solid fa-bed"></i> تنبيه الخاملين</h3>
+                        <p class="text-muted mt-half">يُعتبر المشترك خاملاً إذا مرّت هذه المدة بدون أي جلسة تمرين</p>
+                        <div class="form-group mt-1">
+                            <select id="set-idle"><option value="3">٣ أيام</option><option value="5">٥ أيام</option><option value="7">٧ أيام</option><option value="10">١٠ أيام</option><option value="14">١٤ يوماً</option></select>
+                        </div>
+                        <h3 class="mt-2"><i class="fa-solid fa-fire"></i> الأهداف الغذائية الافتراضية</h3>
+                        <p class="text-muted mt-half">تُطبَّق على كل مشترك لم تحدد له أهدافاً خاصة (ومنهم المشتركون الجدد)</p>
+                        <div class="editor-controls mt-1">
+                            <input type="number" id="df-kcal" placeholder="سعرات"><input type="number" id="df-p" placeholder="بروتين غ"><input type="number" id="df-c" placeholder="كارب غ"><input type="number" id="df-f" placeholder="دهون غ">
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fa-solid fa-lock"></i> كلمة مرور المدرب</h3>
+                        <div class="form-group mt-1"><label>كلمة المرور الحالية</label><input type="password" id="pw-cur" autocomplete="current-password"></div>
+                        <div class="form-group"><label>كلمة المرور الجديدة</label><input type="password" id="pw-new" autocomplete="new-password"></div>
+                        <div class="form-group"><label>تأكيد كلمة المرور</label><input type="password" id="pw-conf" autocomplete="new-password"></div>
+                        <button class="btn-secondary full-width" onclick="changeCoachPass()"><i class="fa-solid fa-key"></i> تغيير كلمة المرور</button>
+                    </div>
+                </div>
+                <button class="btn-primary btn-lg mt-1" onclick="saveSettings()"><i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات</button>
+            </div>
+
         </div>
     </section>
 

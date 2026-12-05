@@ -122,7 +122,7 @@ window.submitJoinRequest = async (e) => {
 
     if (!FIREBASE_READY) return showErr("فايربيس غير مربوط بعد — ضع مفاتيح مشروعك في firebaseConfig");
     try {
-        await addDoc(collection(db, "joinRequests"), { name, phone, package: pkg, goal, createdAt: Date.now() });
+        await addDoc(collection(db, "joinRequests"), { name, phone, package: pkg, goal, gender: document.getElementById('req-gender').value, createdAt: Date.now() });
         window.closeModal('join-modal');
         e.target.reset();
         showToast("تم إرسال طلبك بنجاح! سيتواصل معك المدرب قريباً.");
@@ -270,6 +270,7 @@ function renderProWorkoutCards() {
     const box = document.getElementById('workout-container');
     if (!activeExercisesState.length) {
         box.innerHTML = '<div class="rest-day"><i class="fa-solid fa-couch"></i>يوم راحة — استرح وتعافَ جيداً</div>';
+        updateDaySummary();
         return;
     }
     box.innerHTML = activeExercisesState.map((ex, i) => {
@@ -292,10 +293,11 @@ function renderProWorkoutCards() {
             </div>`).join('')}
         </div>`;
     }).join('');
+    updateDaySummary();
 }
 
 window.setRest = (i, v) => { activeExercisesState[i].restSec = Math.max(0, Math.round(parseFloat(v) * 60) || 0); queueSave(); };
-window.updateSetVal = (i, j, f, v) => { activeExercisesState[i].setsData[j][f] = v; queueSave(); };
+window.updateSetVal = (i, j, f, v) => { activeExercisesState[i].setsData[j][f] = v; queueSave(); updateDaySummary(); };
 window.toggleSetComplete = (i, j) => {
     const ex = activeExercisesState[i], s = ex.setsData[j];
     s.completed = !s.completed;
@@ -445,15 +447,13 @@ window.switchTraineeView = async (viewName, btn) => {
     document.querySelectorAll('.b-nav-item').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
 
-    document.getElementById('trainee-view-workout').classList.add('hidden');
-    document.getElementById('trainee-view-history').classList.add('hidden');
-    document.getElementById('trainee-view-tools').classList.add('hidden');
+    document.querySelectorAll('[id^="trainee-view-"]').forEach(v => v.classList.add('hidden'));
 
     document.getElementById(`trainee-view-${viewName}`).classList.remove('hidden');
 
-    if (viewName === 'history') {
-        loadTraineeHistory();
-    }
+    if (viewName === 'history') loadTraineeHistory();
+    if (viewName === 'nutrition') loadNutrition();
+    if (viewName === 'stats') loadTraineeStats();
 };
 
 async function loadTraineeHistory() {
@@ -518,6 +518,9 @@ async function renderCoachDashboard() {
     const reqSnap = await getDocs(collection(db, "joinRequests"));
     const requests = [];
     reqSnap.forEach(d => requests.push({ ...d.data(), rid: d.id }));
+    const nut = [];
+    try { const ns = await getDocs(collection(db, "nutrition")); ns.forEach(d => nut.push(d.data())); } catch (e) {}
+    coachData = { trainees, logs, nut, requests };
 
     document.getElementById('stat-total-clients').textContent = trainees.length;
     document.getElementById('stat-compliance').textContent = (() => {
@@ -527,33 +530,11 @@ async function renderCoachDashboard() {
     })();
     document.getElementById('stat-total-logs').textContent = logs.length;
     document.getElementById('req-count-badge').textContent = requests.length;
+    renderCoachProgress(trainees, logs);
 
-    document.getElementById('workout-logs-list').innerHTML = logs.length === 0 
-        ? '<p class="text-muted">لا توجد جلسات مسجلة بعد.</p>'
-        : logs.map(log => `
-            <div class="log-card">
-                <div style="display:flex; justify-content:space-between;">
-                    <strong><i class="fa-solid fa-user"></i> ${esc(log.traineeName)} — ${esc(log.day)}</strong>
-                    <span class="text-muted">${esc(log.date)}</span>
-                </div>
-                <p class="mt-half">الحجم: <strong>${log.volume?.toLocaleString() || 0} كغ</strong> | ${esc(log.details)}</p>
-                <p class="text-muted">ملاحظة المتدرب: <em>${esc(log.note)}</em></p>
-            </div>
-        `).join('');
-
-    document.getElementById('clients-list').innerHTML = trainees.map(client => `
-        <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <h3>${esc(client.name)}</h3>
-                <span class="tag-success">${esc(client.compliance || 'نشط')}</span>
-            </div>
-            <p class="text-muted mt-half">رقم الاشتراك: <strong>${esc(client.id)}</strong> | الرمز: ${esc(client.pass)}</p>
-            <p class="text-muted">الهدف: ${esc(client.goal)}</p>
-            <button class="btn-secondary full-width mt-1" data-id="${esc(client.id)}" data-name="${esc(client.name)}" onclick="openProgramEditor(this.dataset.id, this.dataset.name)">
-                <i class="fa-solid fa-pen-to-square"></i> تعديل البرنامج التدريبي
-            </button>
-        </div>
-    `).join('');
+    renderLogFilter();
+    renderLogs();
+    renderRoster();
 
     document.getElementById('join-requests-list').innerHTML = requests.length === 0 
         ? '<p class="text-muted">لا توجد طلبات اشتراك جديدة.</p>'
@@ -563,6 +544,7 @@ async function renderCoachDashboard() {
                 <p class="text-primary">${esc(req.package)}</p>
                 <p>الهاتف: ${esc(req.phone)}</p>
                 <p>الهدف: ${esc(req.goal)}</p>
+                <p>الجنس: ${gInfo(req.gender)[0]}</p>
                 <button class="btn-primary full-width mt-1" data-rid="${esc(req.rid)}" onclick="approveRequest(this.dataset.rid)">تفعيل كمشترك</button>
             </div>
         `).join('');
@@ -587,7 +569,7 @@ window.handleAddClient = async (e) => {
     const checkSnap = await getDoc(doc(db, "users", id));
     if (checkSnap.exists()) return showErr("رقم الاشتراك مستخدم مسبقاً!");
 
-    await setDoc(doc(db, "users", id), { id, pass, name, role: "trainee", goal, compliance: "١٠٠٪" });
+    await setDoc(doc(db, "users", id), { id, pass, name, role: "trainee", goal, gender: document.getElementById('new-client-gender').value, compliance: "١٠٠٪" });
     await setDoc(doc(db, "programs", id), { days: { "اليوم ١: تدريب عام": [] }, lastWeights: {} });
 
     window.closeModal('add-client-modal');
@@ -600,11 +582,11 @@ window.approveRequest = async (rid) => {
     try {
         const reqSnap = await getDoc(doc(db, "joinRequests", rid));
         if (!reqSnap.exists()) return;
-        const { name, goal } = reqSnap.data();
+        const { name, goal, gender } = reqSnap.data();
         let newId;
         do { newId = String(Math.floor(102 + Math.random() * 890)); }
         while ((await getDoc(doc(db, "users", newId))).exists());
-        await setDoc(doc(db, "users", newId), { id: newId, pass: "123", name, role: "trainee", goal, compliance: "جديد" });
+        await setDoc(doc(db, "users", newId), { id: newId, pass: "123", name, role: "trainee", goal, gender: gender || "", compliance: "جديد" });
         await setDoc(doc(db, "programs", newId), { days: { "اليوم ١: تدريب تأسيسي": [] }, lastWeights: {} });
         await deleteDoc(doc(db, "joinRequests", rid));
         renderCoachDashboard();
@@ -672,6 +654,7 @@ function renderEditorExercises() {
                     <button class="btn-danger btn-sm" onclick="removeExercise(${i})"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </div>`).join('');
+    renderEditorStats();
 }
 
 window.addExerciseToClient = async () => {
@@ -769,6 +752,11 @@ async function initEditorTools() {
         (customTemplates.length ? `<optgroup label="قوالبي">${customTemplates.map(t => `<option value="c:${esc(t.id)}">${esc(t.name)}</option>`).join('')}</optgroup>` : '');
     const g = document.getElementById('lib-group');
     if (!g.options.length) g.innerHTML = Object.keys(LIB).map(k => `<option>${k}</option>`).join('');
+    try {
+        const us = await getDoc(doc(db, "users", selectedClientId));
+        const t = us.data()?.targets || {};
+        ['kcal', 'p', 'c', 'f'].forEach(k => document.getElementById('tg-' + k).value = t[k] ?? '');
+    } catch (e) {}
     window.renderLibrary();
 }
 
@@ -841,4 +829,238 @@ window.removeCurrentDay = async () => {
     selectedEditorDay = Object.keys(selectedClientProgram)[0];
     await syncProgramToCloud();
     renderEditorDays(); renderEditorExercises();
+};
+
+
+// ========================================================
+// إحصائيات وسعرات (المتدرب + المدرب)
+// ========================================================
+const DEF_T = { kcal: 2200, p: 160, c: 250, f: 70 };
+const getTargets = (u) => ({ ...DEF_T, ...(u?.targets || {}) });
+const num = (v) => parseFloat(v) || 0;
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const nutRef = (id, key) => doc(db, "nutrition", `${id}_${key}`);
+const QUICK = [["بيضة",78,6,0.6,5],["صدر دجاج 100غ",165,31,0,3.6],["أرز مطبوخ 100غ",130,2.7,28,0.3],["شوفان 40غ",150,5,27,3],["موزة",105,1.3,27,0.4],["زبادي يوناني 170غ",100,17,6,0.7],["لوز 28غ",164,6,6,14],["سكوب بروتين",120,24,3,1.5],["رغيف خبز عربي",165,5.5,33,1],["تونة علبة",120,26,0,1]];
+let meals = [];
+
+// ---- ملخص اليوم التدريبي ----
+function updateDaySummary() {
+    const el = document.getElementById('day-summary');
+    const ex = activeExercisesState;
+    if (!ex.length) { el.innerHTML = ''; return; }
+    let total = 0, done = 0, vol = 0;
+    ex.forEach(e => e.setsData.forEach(s => { total++; if (s.completed) { done++; vol += num(s.weight) * (num(s.reps) || 10); } }));
+    const mins = Math.round(ex.reduce((a, e) => a + e.setsData.length * (45 + (e.restSec || 90)), 0) / 60);
+    const pct = total ? Math.round(done / total * 100) : 0;
+    el.innerHTML = `<div class="ds-top"><strong>${done}/${total} جولة</strong><span>${pct}٪</span></div>
+        <div class="mbar-bg"><i class="m-t" style="width:${pct}%"></i></div>
+        <div class="ds-chips"><span><i class="fa-solid fa-weight-hanging"></i> ${Math.round(vol).toLocaleString()} كغ</span><span><i class="fa-regular fa-clock"></i> ~${mins} د</span><span><i class="fa-solid fa-dumbbell"></i> ${ex.length} تمارين</span></div>`;
+}
+
+// ---- السعرات ----
+async function loadNutrition() {
+    document.getElementById('quick-foods').innerHTML = QUICK.map((q, i) => `<button class="chip" onclick="quickMeal(${i})">+ ${esc(q[0])}</button>`).join('');
+    try {
+        const snap = await getDoc(nutRef(currentUser.id, dayKey()));
+        meals = snap.exists() ? (snap.data().meals || []) : [];
+    } catch (e) { meals = []; }
+    renderNutrition();
+}
+const sumMeals = (list) => list.reduce((a, m) => ({ kcal: a.kcal + num(m.kcal), p: a.p + num(m.p), c: a.c + num(m.c), f: a.f + num(m.f) }), { kcal: 0, p: 0, c: 0, f: 0 });
+function renderNutrition() {
+    const t = getTargets(currentUser), s = sumMeals(meals);
+    const R = 54, C = 2 * Math.PI * R, pct = Math.min(1, s.kcal / t.kcal);
+    document.getElementById('nut-ring').innerHTML = `<svg viewBox="0 0 140 140"><circle cx="70" cy="70" r="${R}" class="ring-bg"/><circle cx="70" cy="70" r="${R}" class="ring-fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" transform="rotate(-90 70 70)"/></svg><div class="ring-txt"><strong>${Math.round(s.kcal)}</strong><span>من ${t.kcal} سعرة</span></div>`;
+    const bar = (l, v, g, cls) => `<div class="mbar"><div class="mbar-top"><span>${l}</span><span>${Math.round(v)} / ${g} غ</span></div><div class="mbar-bg"><i class="${cls}" style="width:${Math.min(100, v / g * 100)}%"></i></div></div>`;
+    document.getElementById('nut-macros').innerHTML = bar('بروتين', s.p, t.p, 'm-p') + bar('كارب', s.c, t.c, 'm-c') + bar('دهون', s.f, t.f, 'm-f');
+    document.getElementById('nut-remaining').textContent = s.kcal <= t.kcal ? `المتبقي ${Math.round(t.kcal - s.kcal)} سعرة` : `تجاوزت الهدف بـ ${Math.round(s.kcal - t.kcal)} سعرة`;
+    document.getElementById('meal-list').innerHTML = meals.length
+        ? meals.map((m, i) => `<div class="meal-row"><div><strong>${esc(m.name)}</strong><br><span class="text-muted">${Math.round(m.kcal)} سعرة · بروتين ${Math.round(m.p)} · كارب ${Math.round(m.c)} · دهون ${Math.round(m.f)}</span></div><button class="btn-ghost" onclick="removeMeal(${i})"><i class="fa-solid fa-trash"></i></button></div>`).join('')
+        : '<p class="text-muted">لم تسجّل أي وجبة اليوم.</p>';
+}
+async function saveMeals() {
+    const s = sumMeals(meals);
+    try {
+        await setDoc(nutRef(currentUser.id, dayKey()), { traineeId: currentUser.id, date: dayKey(), meals, kcal: Math.round(s.kcal), p: Math.round(s.p), c: Math.round(s.c), f: Math.round(s.f), updatedAt: Date.now() });
+    } catch (e) { showErr("تعذر الحفظ: " + e.message); }
+}
+window.addMeal = async (e) => {
+    e.preventDefault();
+    const g = (id) => document.getElementById(id).value;
+    meals.push({ name: g('meal-name').trim(), kcal: num(g('meal-kcal')), p: num(g('meal-p')), c: num(g('meal-c')), f: num(g('meal-f')) });
+    e.target.reset(); renderNutrition(); await saveMeals();
+};
+window.quickMeal = async (i) => {
+    const q = QUICK[i];
+    meals.push({ name: q[0], kcal: q[1], p: q[2], c: q[3], f: q[4] });
+    renderNutrition(); await saveMeals(); showToast(`أُضيف: ${q[0]}`);
+};
+window.removeMeal = async (i) => { meals.splice(i, 1); renderNutrition(); await saveMeals(); };
+
+// ---- إحصائيات المتدرب ----
+function barsHtml(vals, labels, goal) {
+    const max = Math.max(...vals, goal || 0, 1);
+    return `<div class="bars">${vals.map((v, i) => `<div class="bar-col"><div class="bar-val">${v ? Math.round(v).toLocaleString() : ''}</div><div class="bar-wrap"><div class="bar ${goal && v > goal ? 'over' : ''}" style="height:${Math.max(3, v / max * 100)}%"></div></div><span>${labels[i]}</span></div>`).join('')}</div>`;
+}
+async function loadTraineeStats() {
+    const box = document.getElementById('trainee-stats-body');
+    box.innerHTML = '<p class="text-muted">جاري التحميل...</p>';
+    const logs = [];
+    try {
+        const ls = await getDocs(query(collection(db, "workoutLogs"), where("traineeId", "==", currentUser.id)));
+        ls.forEach(d => logs.push(d.data()));
+    } catch (e) { box.innerHTML = '<div class="card">تعذر تحميل الإحصائيات.</div>'; return; }
+    logs.sort((a, b) => a.timestamp - b.timestamp);
+    const wk = Date.now() - 7 * 864e5, l7 = logs.filter(l => l.timestamp > wk);
+    const best = logs.reduce((a, l) => Math.max(a, l.volume || 0), 0);
+    const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - (6 - i) * 864e5));
+    const kc = await Promise.all(days.map(async d => { try { const sn = await getDoc(nutRef(currentUser.id, dayKey(d))); return sn.exists() ? (sn.data().kcal || 0) : 0; } catch (e) { return 0; } }));
+    const logged = kc.filter(Boolean), avg = logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) / logged.length) : 0;
+    const t = getTargets(currentUser), last8 = logs.slice(-8);
+    const tile = (v, l) => `<div class="tile"><strong>${v}</strong><span>${l}</span></div>`;
+    const top = Object.entries(previousPerformance).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    box.innerHTML = `<div class="tiles">${tile(l7.length, 'جلسات هذا الأسبوع')}${tile(l7.reduce((a, l) => a + (l.volume || 0), 0).toLocaleString(), 'حجم الأسبوع (كغ)')}${tile(logs.length, 'إجمالي الجلسات')}${tile(Math.round(best).toLocaleString(), 'أفضل جلسة (كغ)')}</div>
+        <div class="card"><h3>حجم آخر الجلسات (كغ)</h3>${last8.length ? barsHtml(last8.map(l => l.volume || 0), last8.map(l => new Date(l.timestamp).toLocaleDateString('ar', { day: 'numeric', month: 'numeric' }))) : '<p class="text-muted mt-half">لا توجد جلسات بعد.</p>'}</div>
+        <div class="card mt-1"><h3>السعرات آخر ٧ أيام</h3><p class="text-muted">الهدف ${t.kcal} · المتوسط ${avg || '—'} <span class="text-muted">(الأحمر = فوق الهدف)</span></p>${barsHtml(kc, days.map(d => d.toLocaleDateString('ar', { weekday: 'short' })), t.kcal)}</div>
+        <div class="card mt-1"><h3>أفضل أوزانك المسجلة</h3>${top.length ? top.map(([n, w]) => `<div class="meal-row"><strong>${esc(n)}</strong><span class="tag-success">${w} كغ</span></div>`).join('') : '<p class="text-muted mt-half">ستظهر بعد إنهاء أول جلسة.</p>'}</div>`;
+}
+
+// ---- المدرب: تقدم المشتركين + أهداف التغذية + إحصائيات البرنامج ----
+async function renderCoachProgress(trainees, logs) {
+    const box = document.getElementById('coach-progress');
+    const wk = Date.now() - 7 * 864e5, cutoff = dayKey(new Date(wk)), nut = coachData.nut;
+    box.innerHTML = trainees.length ? trainees.map(u => {
+        const ls = logs.filter(l => l.traineeId === u.id), l7 = ls.filter(l => l.timestamp > wk);
+        const vol7 = l7.reduce((a, l) => a + (l.volume || 0), 0);
+        const n7 = nut.filter(n => n.traineeId === u.id && n.date >= cutoff && n.kcal > 0);
+        const avg = n7.length ? Math.round(n7.reduce((a, n) => a + n.kcal, 0) / n7.length) : 0;
+        const t = getTargets(u);
+        return `<div class="card"><div class="prog-top"><h3>${esc(u.name)}</h3><span class="tag-success">${l7.length} جلسات / أسبوع</span></div>
+            <div class="prog-grid"><div><strong>${vol7.toLocaleString()}</strong><span>حجم الأسبوع (كغ)</span></div><div><strong>${avg || '—'}</strong><span>متوسط السعرات / ${t.kcal}</span></div><div><strong>${ls.length}</strong><span>إجمالي الجلسات</span></div></div>
+            <div class="mbar-bg mt-1"><i class="m-p" style="width:${Math.min(100, avg / t.kcal * 100)}%"></i></div>
+            <p class="text-muted mt-half">${ls[0] ? 'آخر جلسة: ' + esc(ls[0].date) : 'لا توجد جلسات بعد'}</p></div>`;
+    }).join('') : '<p class="text-muted">لا يوجد مشتركون بعد.</p>';
+}
+window.saveTargets = async () => {
+    const g = (k) => parseInt(document.getElementById('tg-' + k).value) || null;
+    const targets = { kcal: g('kcal'), p: g('p'), c: g('c'), f: g('f') };
+    Object.keys(targets).forEach(k => targets[k] === null && delete targets[k]);
+    try { await setDoc(doc(db, "users", selectedClientId), { targets }, { merge: true }); showToast("تم حفظ الأهداف الغذائية للمتدرب"); }
+    catch (e) { showErr("تعذر الحفظ: " + e.message); }
+};
+function renderEditorStats() {
+    const el = document.getElementById('editor-stats');
+    const ex = selectedClientProgram[selectedEditorDay] || [];
+    const sets = ex.reduce((a, e) => a + (parseInt(e.sets) || 0), 0);
+    const mins = Math.round(ex.reduce((a, e) => a + (parseInt(e.sets) || 0) * (45 + (parseInt(e.restSec) || 90)), 0) / 60);
+    const all = Object.values(selectedClientProgram);
+    const total = all.flat().reduce((a, e) => a + (parseInt(e.sets) || 0), 0);
+    el.innerHTML = [['تمارين اليوم', ex.length], ['جولات اليوم', sets], ['المدة التقديرية', mins + ' د'], ['جولات البرنامج', total], ['أيام البرنامج', all.length]]
+        .map(([l, v]) => `<div><strong>${v}</strong><span>${l}</span></div>`).join('');
+}
+
+
+// ========================================================
+// قائمة المشتركين: بحث + فلتر الجنس والحالة + ترتيب + إجراءات سريعة
+// ========================================================
+let coachData = { trainees: [], logs: [], nut: [], requests: [] };
+const rosterFilter = { q: '', gender: 'all', status: 'all', sort: 'name' };
+const GENDER = { male: ['ذكر', 'fa-mars', 'g-m'], female: ['أنثى', 'fa-venus', 'g-f'] };
+const gInfo = (g) => GENDER[g] || ['غير محدد', 'fa-user', 'g-u'];
+const STATUS = { active: ['نشط', 'st-a'], idle: ['خامل', 'st-i'], new: ['جديد', 'st-n'] };
+const ago = (ts) => { if (!ts) return 'لا يوجد'; const d = Math.floor((Date.now() - ts) / 864e5); return d <= 0 ? 'اليوم' : d === 1 ? 'أمس' : `منذ ${d} أيام`; };
+const findT = (id) => coachData.trainees.find(u => u.id === id);
+
+function traineeStats(u) {
+    const wk = Date.now() - 7 * 864e5, cutoff = dayKey(new Date(wk));
+    const ls = coachData.logs.filter(l => l.traineeId === u.id), l7 = ls.filter(l => l.timestamp > wk);
+    const n7 = coachData.nut.filter(n => n.traineeId === u.id && n.date >= cutoff && n.kcal > 0);
+    return { total: ls.length, s7: l7.length, last: ls[0]?.timestamp || 0, avg: n7.length ? Math.round(n7.reduce((a, n) => a + n.kcal, 0) / n7.length) : 0 };
+}
+const statusOf = (st) => st.total === 0 ? 'new' : st.s7 === 0 ? 'idle' : 'active';
+
+window.setRosterFilter = (k, v) => { rosterFilter[k] = v; renderRoster(); };
+
+function renderRoster() {
+    const f = rosterFilter;
+    const rows = coachData.trainees.map(u => { const st = traineeStats(u); return { u, st, status: statusOf(st) }; });
+    const cnt = { all: rows.length, male: rows.filter(r => r.u.gender === 'male').length, female: rows.filter(r => r.u.gender === 'female').length };
+    cnt.none = cnt.all - cnt.male - cnt.female;
+    const chip = (k, l, n) => `<button class="fchip ${f.gender === k ? 'active' : ''}" onclick="setRosterFilter('gender','${k}')">${l} <b>${n}</b></button>`;
+    document.getElementById('roster-chips').innerHTML = chip('all', 'الكل', cnt.all) + chip('male', '<i class="fa-solid fa-mars"></i> ذكور', cnt.male) + chip('female', '<i class="fa-solid fa-venus"></i> إناث', cnt.female) + (cnt.none ? chip('none', 'غير محدد', cnt.none) : '');
+    document.getElementById('roster-summary').innerHTML = [['المشتركون', cnt.all, 'fa-users'], ['ذكور', cnt.male, 'fa-mars'], ['إناث', cnt.female, 'fa-venus'], ['خاملون (٧ أيام)', rows.filter(r => r.status === 'idle').length, 'fa-bed']]
+        .map(([l, v, i]) => `<div class="rs"><i class="fa-solid ${i}"></i><strong>${v}</strong><span>${l}</span></div>`).join('');
+    const q = f.q.trim().toLowerCase();
+    const list = rows.filter(r =>
+        (f.gender === 'all' || (f.gender === 'none' ? !GENDER[r.u.gender] : r.u.gender === f.gender)) &&
+        (f.status === 'all' || r.status === f.status) &&
+        (!q || [r.u.name, r.u.id, r.u.goal].some(x => String(x || '').toLowerCase().includes(q))));
+    const sorters = { name: (a, b) => String(a.u.name).localeCompare(String(b.u.name), 'ar'), active: (a, b) => b.st.s7 - a.st.s7, idle: (a, b) => a.st.last - b.st.last, newest: (a, b) => Number(b.u.id) - Number(a.u.id) };
+    list.sort(sorters[f.sort]);
+    document.getElementById('roster-count').textContent = `(${list.length} من ${rows.length})`;
+    document.getElementById('clients-list').innerHTML = list.length ? list.map(({ u, st, status }) => {
+        const [gl, gi, gc] = gInfo(u.gender), [sl, sc] = STATUS[status], t = getTargets(u);
+        return `<div class="roster-row">
+            <div class="avatar ${gc}">${esc(String(u.name || '?').trim().charAt(0))}</div>
+            <div class="rr-main"><strong>${esc(u.name)}</strong><span class="text-muted">#${esc(u.id)} · ${esc(u.goal)}</span></div>
+            <span class="gbadge ${gc}"><i class="fa-solid ${gi}"></i> ${gl}</span>
+            <span class="stchip ${sc}">${sl}</span>
+            <div class="rr-stat"><strong>${st.s7}<small>/${st.total}</small></strong><span>جلسات أسبوع / كلي</span></div>
+            <div class="rr-stat"><strong>${st.avg || '—'}</strong><span>سعرات / ${t.kcal}</span></div>
+            <div class="rr-stat"><strong>${ago(st.last)}</strong><span>آخر نشاط</span></div>
+            <div class="rr-actions" data-id="${esc(u.id)}" data-name="${esc(u.name)}">
+                <button class="btn-primary btn-sm" onclick="openProgramEditor(this.parentNode.dataset.id, this.parentNode.dataset.name)"><i class="fa-solid fa-pen-to-square"></i> البرنامج</button>
+                <button class="btn-secondary btn-sm" title="تبديل الجنس" onclick="cycleGender(this.parentNode.dataset.id)"><i class="fa-solid fa-venus-mars"></i></button>
+                <button class="btn-secondary btn-sm" title="نسخ بيانات الدخول" onclick="copyLogin(this.parentNode.dataset.id)"><i class="fa-regular fa-copy"></i></button>
+                <button class="btn-secondary btn-sm" title="تغيير كلمة المرور" onclick="resetPass(this.parentNode.dataset.id)"><i class="fa-solid fa-key"></i></button>
+                <button class="btn-danger btn-sm" title="حذف المشترك" onclick="deleteTrainee(this.parentNode.dataset.id)"><i class="fa-solid fa-trash"></i></button>
+            </div></div>`;
+    }).join('') : '<div class="empty-state"><i class="fa-solid fa-user-slash"></i><p>لا يوجد مشتركون مطابقون للفلتر</p></div>';
+}
+
+window.cycleGender = async (id) => {
+    const u = findT(id); if (!u) return;
+    const next = { '': 'male', male: 'female', female: '' }[u.gender || ''];
+    try { await setDoc(doc(db, "users", id), { gender: next }, { merge: true }); u.gender = next; renderRoster(); }
+    catch (e) { showErr("تعذر التحديث: " + e.message); }
+};
+window.copyLogin = async (id) => {
+    const u = findT(id); if (!u) return;
+    try { await navigator.clipboard.writeText(`رقم الاشتراك: ${u.id}\nكلمة المرور: ${u.pass}`); showToast(`تم نسخ بيانات دخول ${u.name}`); }
+    catch (e) { showErr("تعذر النسخ"); }
+};
+window.resetPass = async (id) => {
+    const u = findT(id); if (!u) return;
+    const p = (window.prompt(`كلمة المرور الجديدة لـ ${u.name}:`, '') || '').trim();
+    if (!p) return;
+    try { await setDoc(doc(db, "users", id), { pass: p }, { merge: true }); u.pass = p; showToast("تم تغيير كلمة المرور"); }
+    catch (e) { showErr("تعذر التغيير: " + e.message); }
+};
+window.deleteTrainee = async (id) => {
+    const u = findT(id); if (!u) return;
+    if (!confirm(`حذف المشترك «${u.name}» وبرنامجه نهائياً؟ (تبقى تقارير جلساته)`)) return;
+    try { await deleteDoc(doc(db, "users", id)); await deleteDoc(doc(db, "programs", id)); await renderCoachDashboard(); showToast("تم حذف المشترك"); }
+    catch (e) { showErr("تعذر الحذف: " + e.message); }
+};
+
+// ---- تقارير الجلسات مع فلتر المتدرب ----
+function renderLogFilter() {
+    const sel = document.getElementById('log-filter'), cur = sel.value;
+    sel.innerHTML = '<option value="">كل المتدربين</option>' + coachData.trainees.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('');
+    sel.value = cur;
+}
+window.renderLogs = () => {
+    const id = document.getElementById('log-filter').value;
+    const logs = coachData.logs.filter(l => !id || l.traineeId === id);
+    document.getElementById('workout-logs-list').innerHTML = logs.length === 0
+        ? '<p class="text-muted">لا توجد جلسات مطابقة.</p>'
+        : logs.slice(0, 40).map(log => `
+            <div class="log-card">
+                <div style="display:flex; justify-content:space-between;">
+                    <strong><i class="fa-solid fa-user"></i> ${esc(log.traineeName)} — ${esc(log.day)}</strong>
+                    <span class="text-muted">${esc(log.date)}</span>
+                </div>
+                <p class="mt-half">الحجم: <strong>${log.volume?.toLocaleString() || 0} كغ</strong> | ${esc(log.details)}</p>
+                ${log.note ? `<p class="text-muted">ملاحظة المتدرب: <em>${esc(log.note)}</em></p>` : ''}
+            </div>`).join('');
 };

@@ -235,6 +235,10 @@
                     <label>هدفك الأساسي</label>
                     <input type="text" id="req-goal" required placeholder="مثال: تضخيم عضلي، تنشيف...">
                 </div>
+                <div class="form-group">
+                    <label>الجنس</label>
+                    <select id="req-gender"><option value="male">ذكر</option><option value="female">أنثى</option></select>
+                </div>
                 <button type="submit" class="btn-primary full-width">إرسال الطلب</button>
             </form>
         </div>
@@ -262,6 +266,10 @@
                 <div class="form-group">
                     <label>الهدف التدريبي</label>
                     <input type="text" id="new-client-goal" required placeholder="تضخيم / تنشيف">
+                </div>
+                <div class="form-group">
+                    <label>الجنس</label>
+                    <select id="new-client-gender"><option value="male">ذكر</option><option value="female">أنثى</option></select>
                 </div>
                 <button type="submit" class="btn-primary full-width">إنشاء الحساب</button>
             </form>
@@ -292,6 +300,7 @@
                 <button onclick="changeWeek(1)"><i class="fa-solid fa-chevron-left"></i></button>
             </div>
             <div class="t-days" id="trainee-day-tabs"></div>
+            <div class="day-summary" id="day-summary"></div>
             <div id="workout-container"></div>
             <div class="finish-session-card">
                 <input type="text" id="trainee-session-note" placeholder="ملاحظة للمدرب عن جلسة اليوم (اختياري)">
@@ -330,6 +339,31 @@
             </div>
         </div>
 
+        <div id="trainee-view-nutrition" class="app-container hidden">
+            <h2 class="app-page-title">السعرات والماكروز</h2>
+            <p class="text-muted mb-1">سجّل وجباتك وتابع هدفك اليومي</p>
+            <div class="card nut-hero">
+                <div id="nut-ring" class="nut-ring"></div>
+                <div class="nut-side"><strong id="nut-remaining"></strong><div id="nut-macros"></div></div>
+            </div>
+            <div class="card mt-1"><h3>إضافة سريعة <span class="text-muted">(قيم تقريبية)</span></h3><div class="chips" id="quick-foods"></div></div>
+            <form class="card mt-1" onsubmit="addMeal(event)">
+                <h3>وجبة مخصصة</h3>
+                <div class="form-group mt-half"><input type="text" id="meal-name" placeholder="اسم الوجبة" required></div>
+                <div class="form-row"><input type="number" step="any" min="0" id="meal-kcal" placeholder="سعرات" required><input type="number" step="any" min="0" id="meal-p" placeholder="بروتين (غ)"></div>
+                <div class="form-row mt-half"><input type="number" step="any" min="0" id="meal-c" placeholder="كارب (غ)"><input type="number" step="any" min="0" id="meal-f" placeholder="دهون (غ)"></div>
+                <button class="btn-primary full-width mt-1" type="submit"><i class="fa-solid fa-plus"></i> إضافة الوجبة</button>
+            </form>
+            <h3 class="mt-1 mb-1">وجبات اليوم</h3>
+            <div id="meal-list"></div>
+        </div>
+
+        <div id="trainee-view-stats" class="app-container hidden">
+            <h2 class="app-page-title">إحصائياتي</h2>
+            <p class="text-muted mb-1">تقدمك في التمرين والتغذية</p>
+            <div id="trainee-stats-body"></div>
+        </div>
+
         <!-- مؤقت الراحة الذكي العائم (ينبثق تلقائياً عند إتمام جولة) -->
         <div id="floating-rest-timer" class="floating-timer hidden">
             <div class="timer-top">
@@ -347,8 +381,10 @@
         <!-- شريط التنقل السفلي لتطبيق المتدرب -->
         <nav class="bottom-nav">
             <button class="b-nav-item active" onclick="switchTraineeView('workout', this)"><i class="fa-solid fa-heart-pulse"></i><span>التمارين</span></button>
-            <button class="b-nav-item" onclick="switchTraineeView('history', this)"><i class="fa-solid fa-chart-simple"></i><span>السجل</span></button>
-            <button class="b-nav-item" onclick="switchTraineeView('tools', this)"><i class="fa-solid fa-bullseye"></i><span>حاسبة 1RM</span></button>
+            <button class="b-nav-item" onclick="switchTraineeView('nutrition', this)"><i class="fa-solid fa-fire"></i><span>السعرات</span></button>
+            <button class="b-nav-item" onclick="switchTraineeView('stats', this)"><i class="fa-solid fa-chart-simple"></i><span>إحصائيات</span></button>
+            <button class="b-nav-item" onclick="switchTraineeView('history', this)"><i class="fa-solid fa-clock-rotate-left"></i><span>السجل</span></button>
+            <button class="b-nav-item" onclick="switchTraineeView('tools', this)"><i class="fa-solid fa-bullseye"></i><span>1RM</span></button>
         </nav>
     </section>
 
@@ -383,17 +419,27 @@
                     </div>
                 </div>
 
-                <h3 class="mt-2 mb-1">أحدث تقارير التمارين الواردة من المتدربين</h3>
+                <h3 class="mt-2 mb-1">تقدم المشتركين (آخر ٧ أيام)</h3>
+                <div id="coach-progress" class="clients-grid"></div>
+
+                <div class="section-header mt-2"><h3>أحدث تقارير التمارين</h3><select id="log-filter" class="log-filter" onchange="renderLogs()"><option value="">كل المتدربين</option></select></div>
                 <div id="workout-logs-list" class="logs-container"></div>
             </div>
 
             <!-- تبويب إدارة المشتركين وتعديل البرامج -->
             <div id="coach-clients-tab" class="tab-content hidden">
                 <div class="section-header">
-                    <h3>قائمة المشتركين الحاليين</h3>
+                    <h3>المشتركون <span class="text-muted" id="roster-count"></span></h3>
                     <button class="btn-primary" onclick="openAddClientModal()"><i class="fa-solid fa-user-plus"></i> إضافة مشترك</button>
                 </div>
-                <div id="clients-list" class="clients-grid"></div>
+                <div class="roster-summary" id="roster-summary"></div>
+                <div class="roster-toolbar">
+                    <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="roster-search" placeholder="ابحث بالاسم أو الرقم أو الهدف…" oninput="setRosterFilter('q', this.value)"></div>
+                    <select onchange="setRosterFilter('status', this.value)"><option value="all">كل الحالات</option><option value="active">نشط هذا الأسبوع</option><option value="idle">خامل</option><option value="new">جديد</option></select>
+                    <select onchange="setRosterFilter('sort', this.value)"><option value="name">ترتيب: الاسم</option><option value="active">الأكثر نشاطاً</option><option value="idle">الأقل نشاطاً</option><option value="newest">الأحدث</option></select>
+                </div>
+                <div class="fchips" id="roster-chips"></div>
+                <div id="clients-list" class="roster"></div>
 
                 <!-- محرر البرامج المرن -->
                 <div id="program-editor" class="editor-box hidden">
@@ -402,7 +448,19 @@
                         <button class="btn-sm btn-danger" onclick="closeEditor()">إغلاق المحرر</button>
                     </div>
 
-                    <div class="editor-day-bar">
+                    <div class="tpl-box">
+                        <h4><i class="fa-solid fa-fire"></i> الأهداف الغذائية اليومية للمتدرب</h4>
+                        <div class="editor-controls mt-half">
+                            <input type="number" id="tg-kcal" placeholder="السعرات">
+                            <input type="number" id="tg-p" placeholder="بروتين (غ)">
+                            <input type="number" id="tg-c" placeholder="كارب (غ)">
+                            <input type="number" id="tg-f" placeholder="دهون (غ)">
+                        </div>
+                        <button class="btn-secondary btn-sm mt-half" onclick="saveTargets()"><i class="fa-solid fa-floppy-disk"></i> حفظ الأهداف</button>
+                    </div>
+                    <div class="prog-strip" id="editor-stats"></div>
+
+                    <div class="editor-day-bar mt-1">
                         <div class="day-tabs" id="editor-day-tabs"></div>
                         <div class="add-day-group">
                             <input type="text" id="new-day-name" placeholder="اسم يوم جديد (مثال: أكتاف)">

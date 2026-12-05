@@ -154,7 +154,8 @@ function setupAppView() {
     document.getElementById('landing-page').classList.add('hidden');
     document.getElementById('public-nav').classList.add('hidden');
     document.getElementById('app-nav').classList.remove('hidden');
-    document.getElementById('welcome-user').innerHTML = `<i class="fa-solid fa-user"></i> ${currentUser.name}`;
+    document.getElementById('welcome-user').innerHTML = `<i class="fa-solid fa-user"></i> ${esc(currentUser.name)}`;
+    document.body.classList.toggle('trainee-mode', currentUser.role === 'trainee');
 
     if (currentUser.role === 'trainee') {
         document.getElementById('trainee-dashboard').classList.remove('hidden');
@@ -167,7 +168,10 @@ function setupAppView() {
 
 window.logout = () => {
     currentUser = null;
+    flushSave();
     clearInterval(sessionClockInterval);
+    sessionRunning = false;
+    document.body.classList.remove('trainee-mode');
     window.stopTimer();
     document.getElementById('trainee-dashboard').classList.add('hidden');
     document.getElementById('coach-dashboard').classList.add('hidden');
@@ -179,191 +183,153 @@ window.logout = () => {
 // ========================================================
 // تطبيق المتدرب الاحترافي (Workout App Logic)
 // ========================================================
-async function initTraineeApp() {
-    // بدء ساعة الجلسة الحية
-    sessionSeconds = 0;
-    clearInterval(sessionClockInterval);
-    sessionClockInterval = setInterval(() => {
-        sessionSeconds++;
-        const m = String(Math.floor(sessionSeconds / 60)).padStart(2, '0');
-        const s = String(sessionSeconds % 60).padStart(2, '0');
-        document.getElementById('session-clock').textContent = `${m}:${s}`;
-    }, 1000);
+let currentWeek = 1;
+let weekData = {};
+let saveTimer = null, pendingSave = null;
+let sessionRunning = false;
+const weekRef = () => doc(db, "weekLogs", `${currentUser.id}_w${currentWeek}`);
+const shortDay = (n) => n.split(':').pop().replace(/\(.*?\)/g, '').trim() || n;
+const fmtClock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 
-    // جلب البرنامج التدريبي والأداء السابق
+// حفظ تلقائي لأرقام الأسبوع الحالي (الأوزان، التكرارات، الراحة، عدد الجولات)
+function queueSave() {
+    const ref = weekRef(), day = currentTraineeDay;
+    const snap = Object.fromEntries(activeExercisesState.map(ex => [ex.name, { rest: ex.restSec, sets: ex.setsData }]));
+    weekData[day] = snap;
+    pendingSave = () => setDoc(ref, { data: { [day]: snap }, updatedAt: Date.now() }, { merge: true })
+        .catch(e => showErr("تعذر الحفظ: " + e.message));
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSave, 600);
+}
+function flushSave() {
+    clearTimeout(saveTimer);
+    if (pendingSave) { pendingSave(); pendingSave = null; }
+}
+
+async function initTraineeApp() {
+    document.getElementById('t-date').textContent = new Date().toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long' });
     const progSnap = await getDoc(doc(db, "programs", currentUser.id));
     currentUserProgram = progSnap.exists() ? (progSnap.data().days || {}) : {};
     previousPerformance = progSnap.exists() ? (progSnap.data().lastWeights || {}) : {};
-
     const days = Object.keys(currentUserProgram);
-    const tabsContainer = document.getElementById('trainee-day-tabs');
-
     if (days.length === 0) {
-        tabsContainer.innerHTML = '';
-        document.getElementById('workout-container').innerHTML = '<div class="card">لم يقم المدرب بتعيين جدولك التدريبي بعد.</div>';
+        document.getElementById('trainee-day-tabs').innerHTML = '';
+        document.getElementById('workout-container').innerHTML = '<div class="rest-day"><i class="fa-solid fa-hourglass-start"></i>لم يقم المدرب بتعيين جدولك التدريبي بعد.</div>';
         return;
     }
-
     currentTraineeDay = days[0];
-    tabsContainer.innerHTML = days.map((day, idx) => `
-        <button class="day-tab ${idx === 0 ? 'active' : ''}" onclick="selectTraineeDay(${idx}, this)">${esc(day)}</button>
-    `).join('');
+    currentWeek = 1;
+    await loadWeek();
+}
 
+async function loadWeek() {
+    document.getElementById('week-label').textContent = `الأسبوع ${currentWeek}`;
+    try {
+        const snap = await getDoc(weekRef());
+        weekData = snap.exists() ? (snap.data().data || {}) : {};
+    } catch (e) { weekData = {}; }
+    renderDayTabs();
     loadDayExercisesState();
 }
 
-window.selectTraineeDay = (idx, btn) => {
+window.changeWeek = async (d) => {
+    if (currentWeek + d < 1) return;
+    flushSave();
+    currentWeek += d;
+    await loadWeek();
+};
+
+function renderDayTabs() {
+    const days = Object.keys(currentUserProgram);
+    document.getElementById('trainee-day-tabs').innerHTML = days.map((d, i) => {
+        const rest = !(currentUserProgram[d] || []).length;
+        return `<button class="t-day ${d === currentTraineeDay ? 'active' : ''} ${rest ? 'is-rest' : ''}" onclick="selectTraineeDay(${i})">
+            <strong>${i + 1}</strong><span>${rest ? 'راحة' : esc(shortDay(d))}</span></button>`;
+    }).join('');
+}
+
+window.selectTraineeDay = (idx) => {
+    flushSave();
     currentTraineeDay = Object.keys(currentUserProgram)[idx];
-    document.querySelectorAll('#trainee-day-tabs .day-tab').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
+    renderDayTabs();
     loadDayExercisesState();
 };
 
 function loadDayExercisesState() {
-    const rawExercises = currentUserProgram[currentTraineeDay] || [];
-    activeExercisesState = rawExercises.map(ex => {
-        const prevWeight = previousPerformance[ex.name] || "";
-        const setsArr = [];
-        for (let i = 0; i < ex.sets; i++) {
-            setsArr.push({
-                weight: prevWeight,
-                reps: "",
-                completed: false
-            });
-        }
-        return { ...ex, setsData: setsArr, expanded: true };
+    const saved = weekData[currentTraineeDay] || {};
+    activeExercisesState = (currentUserProgram[currentTraineeDay] || []).map(ex => {
+        const sv = saved[ex.name];
+        const n = parseInt(ex.sets) || 3;
+        const setsData = sv?.sets?.length ? sv.sets : Array.from({ length: n }, () => ({ weight: '', reps: '', completed: false }));
+        return { ...ex, restSec: sv?.rest ?? ex.restSec ?? 90, setsData };
     });
-
     renderProWorkoutCards();
 }
 
 function renderProWorkoutCards() {
-    const container = document.getElementById('workout-container');
-    
-    container.innerHTML = activeExercisesState.map((ex, exIdx) => {
-        const completedCount = ex.setsData.filter(s => s.completed).length;
-        const isAllDone = completedCount === ex.setsData.length && ex.setsData.length > 0;
-        const prevLabel = previousPerformance[ex.name] ? `${previousPerformance[ex.name]} كغ` : '—';
-
-        const setsRowsHtml = ex.setsData.map((set, setIdx) => `
-            <div class="pro-set-row ${set.completed ? 'set-completed' : ''}">
-                <div class="set-num-cell">${setIdx + 1}</div>
-                <div class="prev-weight-cell">${prevLabel}</div>
-                <input type="number" class="set-input-box" placeholder="كغ" value="${set.weight}" 
-                    onchange="updateSetVal(${exIdx}, ${setIdx}, 'weight', this.value)">
-                <input type="number" class="set-input-box" placeholder="${esc(ex.reps)}" value="${set.reps}" 
-                    onchange="updateSetVal(${exIdx}, ${setIdx}, 'reps', this.value)">
-                <button class="set-check-btn" onclick="toggleSetComplete(${exIdx}, ${setIdx})">
-                    <i class="fa-solid fa-check"></i>
-                </button>
+    const box = document.getElementById('workout-container');
+    if (!activeExercisesState.length) {
+        box.innerHTML = '<div class="rest-day"><i class="fa-solid fa-couch"></i>يوم راحة — استرح وتعافَ جيداً</div>';
+        return;
+    }
+    box.innerHTML = activeExercisesState.map((ex, i) => {
+        const done = ex.setsData.length > 0 && ex.setsData.every(s => s.completed);
+        const mins = Math.round((ex.restSec / 60) * 10) / 10;
+        const prev = previousPerformance[ex.name] ?? 0;
+        return `<div class="ex-card ${done ? 'done' : ''}">
+            <div class="ex-top"><span class="ex-num">${i + 1}</span><h3>${esc(ex.name)}</h3></div>
+            ${ex.notes ? `<div class="ex-note"><i class="fa-solid fa-lightbulb"></i> ${esc(ex.notes)}</div>` : ''}
+            <div class="ex-ctrls">
+                <label class="rest-box">راحة <input type="number" min="0" step="0.5" value="${mins}" onchange="setRest(${i}, this.value)"> د</label>
+                <div class="sets-box"><button onclick="removeLastSet(${i})">−</button><span>${ex.setsData.length} مجموعات</span><button onclick="addExtraSet(${i})">+</button></div>
             </div>
-        `).join('');
-
-        return `
-            <div class="pro-exercise-card ${isAllDone ? 'all-done' : ''}">
-                <div class="pro-ex-header" onclick="toggleExerciseExpand(${exIdx})">
-                    <div class="pro-ex-title-group">
-                        <div class="ex-number-badge">${exIdx + 1}</div>
-                        <div>
-                            <div class="pro-ex-title">${esc(ex.name)}</div>
-                            <div class="pro-ex-sub">
-                                <span><i class="fa-solid fa-layer-group"></i> ${completedCount}/${ex.setsData.length} جولات</span>
-                                <span><i class="fa-solid fa-repeat"></i> ${esc(ex.reps)}</span>
-                                <span><i class="fa-regular fa-clock"></i> ${ex.restSec || 90} ث</span>
-                            </div>
-                        </div>
-                    </div>
-                    <i class="fa-solid fa-chevron-${ex.expanded ? 'up' : 'down'} text-muted"></i>
-                </div>
-
-                <div class="pro-ex-body ${ex.expanded ? '' : 'hidden'}">
-                    ${ex.notes ? `<div class="coach-tip-banner"><i class="fa-solid fa-lightbulb"></i> ${esc(ex.notes)}</div>` : ''}
-                    
-                    <div class="sets-table-header">
-                        <span>جولة</span>
-                        <span>السابق</span>
-                        <span>الوزن (كغ)</span>
-                        <span>التكرار</span>
-                        <span>تم</span>
-                    </div>
-
-                    ${setsRowsHtml}
-
-                    <div class="set-actions-bar">
-                        <button class="btn-ghost" onclick="addExtraSet(${exIdx})"><i class="fa-solid fa-plus"></i> إضافة جولة</button>
-                        <button class="btn-ghost" style="color:var(--text-muted)" onclick="removeLastSet(${exIdx})"><i class="fa-solid fa-minus"></i> حذف جولة</button>
-                    </div>
-                </div>
-            </div>
-        `;
+            <div class="grid-head"><span></span><span>الوزن (كغ)</span><span>العدات</span><span></span></div>
+            ${ex.setsData.map((s, j) => `<div class="set-line ${s.completed ? 'ok' : ''}">
+                <span class="set-n">${j + 1}</span>
+                <input type="number" inputmode="decimal" placeholder="${esc(prev)}" value="${esc(s.weight)}" onchange="updateSetVal(${i},${j},'weight',this.value)">
+                <input type="number" inputmode="numeric" placeholder="0" value="${esc(s.reps)}" onchange="updateSetVal(${i},${j},'reps',this.value)">
+                <button class="set-ok" onclick="toggleSetComplete(${i},${j})"><i class="fa-solid fa-check"></i></button>
+            </div>`).join('')}
+        </div>`;
     }).join('');
-
-    recalculateSessionMetrics();
 }
 
-window.toggleExerciseExpand = (exIdx) => {
-    activeExercisesState[exIdx].expanded = !activeExercisesState[exIdx].expanded;
+window.setRest = (i, v) => { activeExercisesState[i].restSec = Math.max(0, Math.round(parseFloat(v) * 60) || 0); queueSave(); };
+window.updateSetVal = (i, j, f, v) => { activeExercisesState[i].setsData[j][f] = v; queueSave(); };
+window.toggleSetComplete = (i, j) => {
+    const ex = activeExercisesState[i], s = ex.setsData[j];
+    s.completed = !s.completed;
+    if (s.completed && ex.restSec > 0) startFloatingTimer(ex.restSec);
+    queueSave();
     renderProWorkoutCards();
 };
-
-window.updateSetVal = (exIdx, setIdx, field, value) => {
-    activeExercisesState[exIdx].setsData[setIdx][field] = value;
-    recalculateSessionMetrics();
+window.addExtraSet = (i) => {
+    const last = activeExercisesState[i].setsData.slice(-1)[0];
+    activeExercisesState[i].setsData.push({ weight: last ? last.weight : '', reps: '', completed: false });
+    queueSave(); renderProWorkoutCards();
+};
+window.removeLastSet = (i) => {
+    if (activeExercisesState[i].setsData.length > 1) { activeExercisesState[i].setsData.pop(); queueSave(); renderProWorkoutCards(); }
 };
 
-window.toggleSetComplete = (exIdx, setIdx) => {
-    const setObj = activeExercisesState[exIdx].setsData[setIdx];
-    setObj.completed = !setObj.completed;
-
-    // تشغيل مؤقت الراحة التلقائي عند إتمام الجولة
-    if (setObj.completed) {
-        const restDuration = parseInt(activeExercisesState[exIdx].restSec) || 90;
-        startFloatingTimer(restDuration);
+window.toggleSession = () => {
+    const btn = document.getElementById('t-start-btn');
+    clearInterval(sessionClockInterval);
+    if (sessionRunning) {
+        sessionRunning = false;
+        btn.classList.remove('running');
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> <span>ابدأ التمرين</span>';
+        return;
     }
-
-    renderProWorkoutCards();
+    sessionRunning = true;
+    sessionSeconds = 0;
+    btn.classList.add('running');
+    btn.innerHTML = '<i class="fa-solid fa-stop"></i> <span>00:00</span>';
+    sessionClockInterval = setInterval(() => {
+        sessionSeconds++;
+        btn.querySelector('span').textContent = fmtClock(sessionSeconds);
+    }, 1000);
 };
-
-window.addExtraSet = (exIdx) => {
-    const lastSet = activeExercisesState[exIdx].setsData.slice(-1)[0];
-    activeExercisesState[exIdx].setsData.push({
-        weight: lastSet ? lastSet.weight : "",
-        reps: "",
-        completed: false
-    });
-    renderProWorkoutCards();
-};
-
-window.removeLastSet = (exIdx) => {
-    if (activeExercisesState[exIdx].setsData.length > 1) {
-        activeExercisesState[exIdx].setsData.pop();
-        renderProWorkoutCards();
-    }
-};
-
-function recalculateSessionMetrics() {
-    let totalSets = 0;
-    let completedSets = 0;
-    let totalVolume = 0;
-
-    activeExercisesState.forEach(ex => {
-        ex.setsData.forEach(s => {
-            totalSets++;
-            if (s.completed) {
-                completedSets++;
-                const w = parseFloat(s.weight) || 0;
-                const r = parseFloat(s.reps) || 10; // افتراضي في حال لم يدخل التكرار
-                totalVolume += (w * r);
-            }
-        });
-    });
-
-    document.getElementById('session-volume').textContent = `${totalVolume.toLocaleString()} كغ`;
-    document.getElementById('session-sets-count').textContent = `${completedSets} / ${totalSets}`;
-    
-    const pct = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
-    document.getElementById('workout-progress-fill').style.width = `${pct}%`;
-}
 
 // --- مؤقت الراحة العائم ---
 function startFloatingTimer(seconds) {

@@ -274,45 +274,31 @@
     <section id="trainee-dashboard" class="trainee-app hidden">
         
         <!-- تبويب ١: شاشة التمرين الحي -->
+        <header class="t-head">
+            <div class="t-brand">
+                <div class="t-logo"><i class="fa-solid fa-heart-pulse"></i></div>
+                <div><h1>برنامجي التدريبي</h1><span id="t-date"></span></div>
+            </div>
+            <div class="t-actions">
+                <button class="t-start" id="t-start-btn" onclick="toggleSession()"><i class="fa-solid fa-play"></i> <span>ابدأ التمرين</span></button>
+                <button class="t-logout" onclick="logout()" title="تسجيل الخروج"><i class="fa-solid fa-power-off"></i></button>
+            </div>
+        </header>
+
         <div id="trainee-view-workout" class="app-container">
-            <!-- شريط الإحصائيات الحية للجلسة -->
-            <div class="live-metrics-bar">
-                <div class="metric-box">
-                    <span class="metric-label"><i class="fa-regular fa-clock"></i> وقت الجلسة</span>
-                    <strong class="metric-val" id="session-clock">00:00</strong>
-                </div>
-                <div class="metric-box">
-                    <span class="metric-label"><i class="fa-solid fa-weight-hanging"></i> الحجم المرفوع</span>
-                    <strong class="metric-val" id="session-volume">0 كغ</strong>
-                </div>
-                <div class="metric-box">
-                    <span class="metric-label"><i class="fa-solid fa-check-circle"></i> الجولات</span>
-                    <strong class="metric-val" id="session-sets-count">0 / 0</strong>
-                </div>
+            <div class="week-nav">
+                <button onclick="changeWeek(-1)"><i class="fa-solid fa-chevron-right"></i></button>
+                <strong id="week-label">الأسبوع 1</strong>
+                <button onclick="changeWeek(1)"><i class="fa-solid fa-chevron-left"></i></button>
             </div>
-
-            <!-- شريط التقدم العلوي -->
-            <div class="session-progress-bar">
-                <div class="session-progress-fill" id="workout-progress-fill"></div>
-            </div>
-
-            <!-- شريط اختيار اليوم التدريبي -->
-            <div class="day-selector-wrapper">
-                <div class="day-tabs" id="trainee-day-tabs"></div>
-            </div>
-
-            <!-- قائمة بطاقات التمارين الاحترافية -->
-            <div id="workout-container" class="workout-cards-list"></div>
-
-            <!-- صندوق إنهاء وحفظ الجلسة -->
+            <div class="t-days" id="trainee-day-tabs"></div>
+            <div id="workout-container"></div>
             <div class="finish-session-card">
-                <label class="text-muted"><i class="fa-solid fa-comment-dots"></i> ملاحظاتك للمدرب عن جلسة اليوم:</label>
-                <input type="text" id="trainee-session-note" placeholder="مثال: الطاقة ممتازة اليوم، زدت الوزن في البنش برس...">
-                <button class="btn-success btn-lg full-width mt-1" onclick="finishWorkout()">
-                    <i class="fa-solid fa-flag-checkered"></i> إنهاء الجلسة وحفظ الأرقام
-                </button>
+                <input type="text" id="trainee-session-note" placeholder="ملاحظة للمدرب عن جلسة اليوم (اختياري)">
+                <button class="btn-primary full-width mt-half" onclick="finishWorkout()"><i class="fa-solid fa-flag-checkered"></i> إنهاء الجلسة وإرسال التقرير للمدرب</button>
             </div>
         </div>
+
 
         <!-- تبويب ٢: سجل التطور والجلسات السابقة للمتدرب -->
         <div id="trainee-view-history" class="app-container hidden">
@@ -360,18 +346,9 @@
 
         <!-- شريط التنقل السفلي لتطبيق المتدرب -->
         <nav class="bottom-nav">
-            <button class="b-nav-item active" onclick="switchTraineeView('workout', this)">
-                <i class="fa-solid fa-dumbbell"></i>
-                <span>التمرين</span>
-            </button>
-            <button class="b-nav-item" onclick="switchTraineeView('history', this)">
-                <i class="fa-solid fa-clock-rotate-left"></i>
-                <span>السجل</span>
-            </button>
-            <button class="b-nav-item" onclick="switchTraineeView('tools', this)">
-                <i class="fa-solid fa-calculator"></i>
-                <span>حاسبة 1RM</span>
-            </button>
+            <button class="b-nav-item active" onclick="switchTraineeView('workout', this)"><i class="fa-solid fa-heart-pulse"></i><span>التمارين</span></button>
+            <button class="b-nav-item" onclick="switchTraineeView('history', this)"><i class="fa-solid fa-chart-simple"></i><span>السجل</span></button>
+            <button class="b-nav-item" onclick="switchTraineeView('tools', this)"><i class="fa-solid fa-bullseye"></i><span>حاسبة 1RM</span></button>
         </nav>
     </section>
 

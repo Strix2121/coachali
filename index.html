@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>كوتش برو | منصة التدريب الشخصي والمتابعة الذكية</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- شريط التنقل العلوي -->
+    <nav class="navbar" id="main-navbar">
+        <div class="logo">
+            <i class="fa-solid fa-bolt"></i> كوتش <span>برو</span>
+        </div>
+        <ul class="nav-links" id="public-nav">
+            <li><a href="#about">المنهجية</a></li>
+            <li><a href="#transformations">التحولات</a></li>
+            <li><a href="#calculator">حاسبة السعرات</a></li>
+            <li><a href="#packages">الباقات</a></li>
+            <li><button class="btn-primary" onclick="openLoginModal()"><i class="fa-solid fa-right-to-bracket"></i> دخول المشتركين</button></li>
+        </ul>
+        <div class="user-nav hidden" id="app-nav">
+            <span id="welcome-user" class="user-badge"></span>
+            <button class="btn-icon-danger" onclick="logout()" title="تسجيل الخروج"><i class="fa-solid fa-power-off"></i></button>
+        </div>
+    </nav>
+
+    <!-- ==========================================
+         ١. الموقع الشخصي للمدرب (الواجهة العامة)
+         ========================================== -->
+    <main id="landing-page">
+        <header class="hero">
+            <div class="hero-overlay"></div>
+            <div class="hero-content">
+                <span class="badge-tag">تدريب علمي • متابعة لحظية</span>
+                <h1>ارتقِ بمستواك البدني مع نظام تدريب رقمي متكامل</h1>
+                <p>برامج تدريبية مصممة بدقة لهدفك، مربوطة بتطبيق متابعة احترافي يسجل أوزانك، يحسب حجم تدريبك، ويربطك بمدربك لحظة بلحظة.</p>
+                <div class="hero-buttons">
+                    <a href="#packages" class="btn-primary btn-lg">ابدأ التحول الآن</a>
+                    <button class="btn-secondary btn-lg" onclick="openLoginModal()">بوابة المشتركين</button>
+                </div>
+                <div class="hero-stats">
+                    <div class="h-stat"><strong>+٢٥٠</strong><span>متدرب ناجح</span></div>
+                    <div class="h-stat"><strong>٨ سنوات</strong><span>خبرة ميدانية</span></div>
+                    <div class="h-stat"><strong>١٠٠٪</strong><span>تخصيص مرن</span></div>
+                </div>
+            </div>
+        </header>
+
+        <section id="about" class="section">
+            <div class="section-header-center">
+                <h2 class="section-title">لماذا نظام كوتش برو؟</h2>
+                <p>أدوات احترافية مصممة لنتائج قابلة للقياس</p>
+            </div>
+            <div class="features-grid">
+                <div class="card feature-card">
+                    <div class="icon-box"><i class="fa-solid fa-sliders"></i></div>
+                    <h3>برامج مرنة ١٠٠٪</h3>
+                    <p>تحديث مستمر للتمارين والجولات والتكرارات بناءً على استجابة عضلاتك وتطور أوزانك.</p>
+                </div>
+                <div class="card feature-card">
+                    <div class="icon-box"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                    <h3>تتبع احترافي داخل النادي</h3>
+                    <p>مقارنة فورية مع أوزانك السابقة، مؤقت راحة تلقائي، وحساب إجمالي حجم التدريب المرفوع.</p>
+                </div>
+                <div class="card feature-card">
+                    <div class="icon-box"><i class="fa-solid fa-chart-line"></i></div>
+                    <h3>إشراف مباشر من المدرب</h3>
+                    <p>تصل تقارير جلساتك وأوزانك إلى المدرب فور انتهاء التمرين لتحليل الأداء وتعديل الخطة.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="transformations" class="section bg-darker">
+            <div class="section-header-center">
+                <h2 class="section-title">قصص نجاح أبطالنا</h2>
+                <p>نتائج حقيقية مبنية على الالتزام والتتبع الدقيق</p>
+            </div>
+            <div class="features-grid">
+                <div class="card trans-card">
+                    <div class="trans-header">
+                        <span class="tag-success">تضخيم عضلي صافي</span>
+                        <span>١٢ أسبوع</span>
+                    </div>
+                    <h3>أحمد محمود</h3>
+                    <p class="text-muted">زيادة ٦ كغ كتلة عضلية صافية مع خفض نسبة الدهون من ١٨٪ إلى ١٢٪.</p>
+                </div>
+                <div class="card trans-card">
+                    <div class="trans-header">
+                        <span class="tag-success">تنشيف ونحت</span>
+                        <span>١٦ أسبوع</span>
+                    </div>
+                    <h3>كريم السعيد</h3>
+                    <p class="text-muted">خسارة ١٤ كغ من الدهون مع الحفاظ الكامل على الأوزان في التمارين المركبة.</p>
+                </div>
+                <div class="card trans-card">
+                    <div class="trans-header">
+                        <span class="tag-success">قوة بدنية</span>
+                        <span>١٠ أسابيع</span>
+                    </div>
+                    <h3>طارق العلي</h3>
+                    <p class="text-muted">تطوير أوزان البنش برس والسكوات بنسبة ٣٠٪ عبر نظام التدرج في الحمل.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="calculator" class="section">
+            <div class="calc-container">
+                <div class="calc-info">
+                    <h2>حاسبة السعرات والماكروز</h2>
+                    <p class="text-muted mb-1">احسب احتياجك اليومي بدقة للوصول إلى هدفك.</p>
+                    <form onsubmit="calculateCalories(event)">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>الوزن (كغ)</label>
+                                <input type="number" id="calc-weight" required min="40" max="200" placeholder="٨٠">
+                            </div>
+                            <div class="form-group">
+                                <label>الطول (سم)</label>
+                                <input type="number" id="calc-height" required min="130" max="220" placeholder="١٧٨">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>العمر</label>
+                                <input type="number" id="calc-age" required min="15" max="80" placeholder="٢٨">
+                            </div>
+                            <div class="form-group">
+                                <label>الهدف</label>
+                                <select id="calc-goal">
+                                    <option value="cut">تنشيف وخسارة دهون</option>
+                                    <option value="maintain">ثبات ومحافظة</option>
+                                    <option value="bulk">تضخيم وبناء عضل</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-primary full-width">احسب احتياجي</button>
+                    </form>
+                </div>
+                <div class="calc-result">
+                    <h3>الاحتياج اليومي المقدر</h3>
+                    <div class="res-calories"><span id="res-cal">٠</span> سعرة</div>
+                    <div class="macros-grid">
+                        <div class="macro-item"><span>بروتين</span><strong id="res-pro">٠ غ</strong></div>
+                        <div class="macro-item"><span>كارب</span><strong id="res-carb">٠ غ</strong></div>
+                        <div class="macro-item"><span>دهون</span><strong id="res-fat">٠ غ</strong></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="packages" class="section bg-darker">
+            <div class="section-header-center">
+                <h2 class="section-title">باقات التدريب الشخصي</h2>
+                <p>اختر باقتك وابدأ رحلة التحول الآن</p>
+            </div>
+            <div class="packages-grid">
+                <div class="card package-card">
+                    <h3>الباقة الأساسية</h3>
+                    <div class="price">شهر واحد</div>
+                    <ul>
+                        <li><i class="fa-solid fa-check"></i> برنامج تدريبي مخصص بالكامل</li>
+                        <li><i class="fa-solid fa-check"></i> وصول كامل لتطبيق المتابعة</li>
+                        <li><i class="fa-solid fa-check"></i> تعديل أسبوعي على الجدول</li>
+                    </ul>
+                    <button class="btn-secondary full-width" onclick="openJoinModal('الباقة الأساسية - شهر')">اشترك الآن</button>
+                </div>
+                <div class="card package-card featured">
+                    <div class="popular-badge">الأكثر اختياراً</div>
+                    <h3>الباقة الاحترافية VIP</h3>
+                    <div class="price">٣ أشهر</div>
+                    <ul>
+                        <li><i class="fa-solid fa-check"></i> برنامج تدريبي + جدول غذائي مرن</li>
+                        <li><i class="fa-solid fa-check"></i> وصول كامل لتطبيق المتابعة</li>
+                        <li><i class="fa-solid fa-check"></i> تعديل فوري على التمارين والأوزان</li>
+                        <li><i class="fa-solid fa-check"></i> مراجعة أسبوعية لتكنيك الأداء</li>
+                    </ul>
+                    <button class="btn-primary full-width" onclick="openJoinModal('الباقة الاحترافية - ٣ أشهر')">اشترك الآن</button>
+                </div>
+            </div>
+        </section>
+
+        <footer class="footer">
+            <p>جميع الحقوق محفوظة &copy; ٢٠٢٦ كوتش برو للتدريب الرياضي</p>
+        </footer>
+    </main>
+
+    <!-- ==========================================
+         ٢. النوافذ المنبثقة (تسجيل الدخول / طلب اشتراك)
+         ========================================== -->
+    <div id="login-modal" class="modal hidden">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('login-modal')">&times;</span>
+            <h2><i class="fa-solid fa-lock"></i> بوابة الدخول</h2>
+            <div class="demo-credentials">
+                <p><strong>حسابات التجربة السريعة:</strong></p>
+                <p>المدرب: رقم <code>100</code> | الرمز <code>123</code></p>
+                <p>المتدرب: رقم <code>101</code> | الرمز <code>123</code></p>
+            </div>
+            <form onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>رقم الاشتراك</label>
+                    <input type="text" id="sub-id" required placeholder="أدخل رقم اشتراكك">
+                </div>
+                <div class="form-group">
+                    <label>كلمة المرور</label>
+                    <input type="password" id="sub-pass" required placeholder="أدخل كلمة المرور">
+                </div>
+                <button type="submit" class="btn-primary full-width">دخول للتطبيق</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="join-modal" class="modal hidden">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('join-modal')">&times;</span>
+            <h2>طلب اشتراك جديد</h2>
+            <p id="selected-package-title" class="text-primary"></p>
+            <form onsubmit="submitJoinRequest(event)">
+                <div class="form-group">
+                    <label>الاسم الكامل</label>
+                    <input type="text" id="req-name" required placeholder="أدخل اسمك">
+                </div>
+                <div class="form-group">
+                    <label>رقم الهاتف (واتساب)</label>
+                    <input type="text" id="req-phone" required placeholder="أدخل رقم التواصل">
+                </div>
+                <div class="form-group">
+                    <label>هدفك الأساسي</label>
+                    <input type="text" id="req-goal" required placeholder="مثال: تضخيم عضلي، تنشيف...">
+                </div>
+                <button type="submit" class="btn-primary full-width">إرسال الطلب</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="add-client-modal" class="modal hidden">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('add-client-modal')">&times;</span>
+            <h2>إضافة مشترك جديد</h2>
+            <form onsubmit="handleAddClient(event)">
+                <div class="form-group">
+                    <label>اسم المتدرب</label>
+                    <input type="text" id="new-client-name" required placeholder="الاسم الكامل">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>رقم الاشتراك</label>
+                        <input type="text" id="new-client-id" required placeholder="مثال: 103">
+                    </div>
+                    <div class="form-group">
+                        <label>كلمة المرور</label>
+                        <input type="text" id="new-client-pass" required value="123">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>الهدف التدريبي</label>
+                    <input type="text" id="new-client-goal" required placeholder="تضخيم / تنشيف">
+                </div>
+                <button type="submit" class="btn-primary full-width">إنشاء الحساب</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         ٣. تطبيق المتدرب الاحترافي (Workout App UI)
+         ========================================== -->
+    <section id="trainee-dashboard" class="trainee-app hidden">
+        
+        <!-- تبويب ١: شاشة التمرين الحي -->
+        <div id="trainee-view-workout" class="app-container">
+            <!-- شريط الإحصائيات الحية للجلسة -->
+            <div class="live-metrics-bar">
+                <div class="metric-box">
+                    <span class="metric-label"><i class="fa-regular fa-clock"></i> وقت الجلسة</span>
+                    <strong class="metric-val" id="session-clock">00:00</strong>
+                </div>
+                <div class="metric-box">
+                    <span class="metric-label"><i class="fa-solid fa-weight-hanging"></i> الحجم المرفوع</span>
+                    <strong class="metric-val" id="session-volume">0 كغ</strong>
+                </div>
+                <div class="metric-box">
+                    <span class="metric-label"><i class="fa-solid fa-check-circle"></i> الجولات</span>
+                    <strong class="metric-val" id="session-sets-count">0 / 0</strong>
+                </div>
+            </div>
+
+            <!-- شريط التقدم العلوي -->
+            <div class="session-progress-bar">
+                <div class="session-progress-fill" id="workout-progress-fill"></div>
+            </div>
+
+            <!-- شريط اختيار اليوم التدريبي -->
+            <div class="day-selector-wrapper">
+                <div class="day-tabs" id="trainee-day-tabs"></div>
+            </div>
+
+            <!-- قائمة بطاقات التمارين الاحترافية -->
+            <div id="workout-container" class="workout-cards-list"></div>
+
+            <!-- صندوق إنهاء وحفظ الجلسة -->
+            <div class="finish-session-card">
+                <label class="text-muted"><i class="fa-solid fa-comment-dots"></i> ملاحظاتك للمدرب عن جلسة اليوم:</label>
+                <input type="text" id="trainee-session-note" placeholder="مثال: الطاقة ممتازة اليوم، زدت الوزن في البنش برس...">
+                <button class="btn-success btn-lg full-width mt-1" onclick="finishWorkout()">
+                    <i class="fa-solid fa-flag-checkered"></i> إنهاء الجلسة وحفظ الأرقام
+                </button>
+            </div>
+        </div>
+
+        <!-- تبويب ٢: سجل التطور والجلسات السابقة للمتدرب -->
+        <div id="trainee-view-history" class="app-container hidden">
+            <h2 class="app-page-title">سجل تمارينك السابقة</h2>
+            <p class="text-muted mb-1">تابع التزامك والأوزان التي حققتها في الجلسات الماضية</p>
+            <div id="trainee-history-list"></div>
+        </div>
+
+        <!-- تبويب ٣: أدوات المتدرب (حاسبة 1RM) -->
+        <div id="trainee-view-tools" class="app-container hidden">
+            <h2 class="app-page-title">حاسبة أقصى وزن (1RM)</h2>
+            <p class="text-muted mb-1">احسب أقصى وزن يمكنك رفعه لتكرار واحد بناءً على أدائك الحالي</p>
+            <div class="card">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>الوزن المرفوع (كغ)</label>
+                        <input type="number" id="rm-weight" placeholder="مثال: 80" oninput="calculate1RM()">
+                    </div>
+                    <div class="form-group">
+                        <label>عدد التكرارات</label>
+                        <input type="number" id="rm-reps" placeholder="مثال: 8" oninput="calculate1RM()">
+                    </div>
+                </div>
+                <div class="rm-result-box">
+                    <span>أقصى وزن تقديري (1RM):</span>
+                    <strong id="rm-output">0 كغ</strong>
+                </div>
+                <div class="rm-percentages" id="rm-percentages"></div>
+            </div>
+        </div>
+
+        <!-- مؤقت الراحة الذكي العائم (ينبثق تلقائياً عند إتمام جولة) -->
+        <div id="floating-rest-timer" class="floating-timer hidden">
+            <div class="timer-top">
+                <span><i class="fa-solid fa-hourglass-half fa-spin"></i> فترة راحة</span>
+                <button class="btn-close-timer" onclick="stopTimer()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="timer-body">
+                <button class="btn-timer-adj" onclick="adjustTimer(-15)">-١٥ ث</button>
+                <div class="timer-digits" id="timer-display">01:30</div>
+                <button class="btn-timer-adj" onclick="adjustTimer(15)">+١٥ ث</button>
+            </div>
+            <div class="timer-progress-bg"><div class="timer-progress-bar" id="timer-bar"></div></div>
+        </div>
+
+        <!-- شريط التنقل السفلي لتطبيق المتدرب -->
+        <nav class="bottom-nav">
+            <button class="b-nav-item active" onclick="switchTraineeView('workout', this)">
+                <i class="fa-solid fa-dumbbell"></i>
+                <span>التمرين</span>
+            </button>
+            <button class="b-nav-item" onclick="switchTraineeView('history', this)">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>السجل</span>
+            </button>
+            <button class="b-nav-item" onclick="switchTraineeView('tools', this)">
+                <i class="fa-solid fa-calculator"></i>
+                <span>حاسبة 1RM</span>
+            </button>
+        </nav>
+    </section>
+
+    <!-- ==========================================
+         ٤. لوحة تحكم المدرب (النظام الإداري)
+         ========================================== -->
+    <section id="coach-dashboard" class="app-section hidden">
+        <div class="container">
+            <div class="coach-tabs">
+                <button class="tab-btn active" onclick="switchCoachTab('stats', this)"><i class="fa-solid fa-chart-pie"></i> الإحصائيات والسجلات</button>
+                <button class="tab-btn" onclick="switchCoachTab('clients', this)"><i class="fa-solid fa-users"></i> المشتركين والبرامج</button>
+                <button class="tab-btn" onclick="switchCoachTab('requests', this)"><i class="fa-solid fa-bell"></i> طلبات الاشتراك <span id="req-count-badge" class="badge-pill">0</span></button>
+            </div>
+
+            <!-- تبويب الإحصائيات والسجلات -->
+            <div id="coach-stats-tab" class="tab-content">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+                        <h3>المشتركين النشطين</h3>
+                        <p class="stat-number" id="stat-total-clients">٠</p>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-fire"></i></div>
+                        <h3>متوسط الالتزام</h3>
+                        <p class="stat-number" id="stat-compliance">٠٪</p>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fa-solid fa-dumbbell"></i></div>
+                        <h3>جلسات مسجلة</h3>
+                        <p class="stat-number" id="stat-total-logs">٠</p>
+                    </div>
+                </div>
+
+                <h3 class="mt-2 mb-1">أحدث تقارير التمارين الواردة من المتدربين</h3>
+                <div id="workout-logs-list" class="logs-container"></div>
+            </div>
+
+            <!-- تبويب إدارة المشتركين وتعديل البرامج -->
+            <div id="coach-clients-tab" class="tab-content hidden">
+                <div class="section-header">
+                    <h3>قائمة المشتركين الحاليين</h3>
+                    <button class="btn-primary" onclick="openAddClientModal()"><i class="fa-solid fa-user-plus"></i> إضافة مشترك</button>
+                </div>
+                <div id="clients-list" class="clients-grid"></div>
+
+                <!-- محرر البرامج المرن -->
+                <div id="program-editor" class="editor-box hidden">
+                    <div class="editor-header">
+                        <h3 id="editing-client-name">تعديل برنامج</h3>
+                        <button class="btn-sm btn-danger" onclick="closeEditor()">إغلاق المحرر</button>
+                    </div>
+
+                    <div class="editor-day-bar">
+                        <div class="day-tabs" id="editor-day-tabs"></div>
+                        <div class="add-day-group">
+                            <input type="text" id="new-day-name" placeholder="اسم يوم جديد (مثال: أكتاف)">
+                            <button class="btn-secondary btn-sm" onclick="addNewDayToClient()">+ يوم</button>
+                        </div>
+                    </div>
+
+                    <div id="editor-exercises-list" class="mt-1"></div>
+
+                    <div class="add-exercise-form">
+                        <h4>إضافة تمرين جديد لهذا اليوم</h4>
+                        <div class="editor-controls">
+                            <input type="text" id="new-ex-name" placeholder="اسم التمرين">
+                            <input type="number" id="new-ex-sets" placeholder="الجولات">
+                            <input type="text" id="new-ex-reps" placeholder="التكرارات (٨-١٢)">
+                            <input type="number" id="new-ex-rest" placeholder="الراحة بالثواني (90)">
+                        </div>
+                        <input type="text" id="new-ex-notes" class="mt-half" placeholder="ملاحظات الأداء (مثال: نزول بطيء ٣ ثواني)">
+                        <button class="btn-primary mt-half" onclick="addExerciseToClient()"><i class="fa-solid fa-plus"></i> إضافة التمرين للجدول</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- تبويب طلبات الاشتراك -->
+            <div id="coach-requests-tab" class="tab-content hidden">
+                <h3>طلبات الاشتراك الجديدة من الموقع</h3>
+                <div id="join-requests-list" class="clients-grid mt-1"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- إشعار منبثق -->
+    <div id="toast" class="toast hidden"></div>
+
+    <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -7,12 +7,12 @@ import {
 // ضع مفاتيح مشروعك من فايربيس هنا
 // ========================================================
 const firebaseConfig = {
-    apiKey: "ضع_مفتاح_API_هنا",
-    authDomain: "ضع_نطاق_المشروع_هنا",
-    projectId: "ضع_معرف_المشروع_هنا",
-    storageBucket: "ضع_رابط_التخزين_هنا",
-    messagingSenderId: "ضع_معرف_المرسل_هنا",
-    appId: "ضع_معرف_التطبيق_هنا"
+    apiKey: "AIzaSyAUpUPpURmryrW8f6HpzMN4iCrAEPJ3_QI",
+    authDomain: "coach-ali.firebaseapp.com",
+    projectId: "coach-ali",
+    storageBucket: "coach-ali.firebasestorage.app",
+    messagingSenderId: "151246612552",
+    appId: "1:151246612552:web:6ed30cdb4921327cce907d"
 };
 
 const app = initializeApp(firebaseConfig);

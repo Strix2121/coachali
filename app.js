@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { 
-    getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, query, orderBy, where 
+    getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, orderBy, where 
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 // ========================================================
@@ -17,6 +17,10 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
+const FIREBASE_READY = !firebaseConfig.apiKey.includes("ضع");
+
+// حماية من حقن HTML في النصوص القادمة من المستخدمين
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
 // متغيرات الحالة
 let currentUser = null;
@@ -64,14 +68,17 @@ async function initDefaultDatabase() {
         console.warn("يرجى التأكد من وضع مفاتيح firebaseConfig الصحيحة:", error);
     }
 }
-initDefaultDatabase();
+if (FIREBASE_READY) initDefaultDatabase();
 
-function showToast(message) {
+let toastTimer;
+function showToast(message, type = 'ok') {
     const toast = document.getElementById('toast');
     toast.textContent = message;
-    toast.classList.remove('hidden');
-    setTimeout(() => toast.classList.add('hidden'), 3200);
+    toast.className = 'toast' + (type === 'error' ? ' error' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.add('hidden'), 3600);
 }
+const showErr = (m) => showToast(m, 'error');
 
 // --- التحكم بالنوافذ ---
 window.openLoginModal = () => document.getElementById('login-modal').classList.remove('hidden');
@@ -102,6 +109,8 @@ window.calculateCalories = (e) => {
     document.getElementById('res-pro').textContent = `${protein} غ`;
     document.getElementById('res-carb').textContent = `${carbs} غ`;
     document.getElementById('res-fat').textContent = `${fat} غ`;
+    const rc = document.querySelector('.res-calories');
+    rc.classList.remove('bump'); void rc.offsetWidth; rc.classList.add('bump');
 };
 
 window.submitJoinRequest = async (e) => {
@@ -111,29 +120,33 @@ window.submitJoinRequest = async (e) => {
     const phone = document.getElementById('req-phone').value.trim();
     const goal = document.getElementById('req-goal').value.trim();
 
-    await addDoc(collection(db, "joinRequests"), { name, phone, package: pkg, goal, createdAt: Date.now() });
-    window.closeModal('join-modal');
-    e.target.reset();
-    showToast("تم إرسال طلبك بنجاح! سيتواصل معك المدرب قريباً.");
+    if (!FIREBASE_READY) return showErr("فايربيس غير مربوط بعد — ضع مفاتيح مشروعك في firebaseConfig");
+    try {
+        await addDoc(collection(db, "joinRequests"), { name, phone, package: pkg, goal, createdAt: Date.now() });
+        window.closeModal('join-modal');
+        e.target.reset();
+        showToast("تم إرسال طلبك بنجاح! سيتواصل معك المدرب قريباً.");
+    } catch (err) { showErr("تعذر إرسال الطلب: " + err.message); }
 };
 
 // --- تسجيل الدخول ---
 window.handleLogin = async (event) => {
     event.preventDefault();
+    if (!FIREBASE_READY) return showErr("فايربيس غير مربوط بعد — ضع مفاتيح مشروعك في firebaseConfig داخل app.js");
     const idInput = document.getElementById('sub-id').value.trim();
     const passInput = document.getElementById('sub-pass').value.trim();
 
     try {
         const userSnap = await getDoc(doc(db, "users", idInput));
         if (!userSnap.exists() || userSnap.data().pass !== passInput) {
-            alert("رقم الاشتراك أو كلمة المرور غير صحيحة!");
+            showErr("رقم الاشتراك أو كلمة المرور غير صحيحة!");
             return;
         }
         currentUser = userSnap.data();
         window.closeModal('login-modal');
         setupAppView();
     } catch (err) {
-        alert("خطأ في الاتصال بالسحابة: " + err.message);
+        showErr("خطأ في الاتصال بالسحابة: " + err.message);
     }
 };
 
@@ -193,14 +206,14 @@ async function initTraineeApp() {
 
     currentTraineeDay = days[0];
     tabsContainer.innerHTML = days.map((day, idx) => `
-        <button class="day-tab ${idx === 0 ? 'active' : ''}" onclick="selectTraineeDay('${day}', this)">${day}</button>
+        <button class="day-tab ${idx === 0 ? 'active' : ''}" onclick="selectTraineeDay(${idx}, this)">${esc(day)}</button>
     `).join('');
 
     loadDayExercisesState();
 }
 
-window.selectTraineeDay = (day, btn) => {
-    currentTraineeDay = day;
+window.selectTraineeDay = (idx, btn) => {
+    currentTraineeDay = Object.keys(currentUserProgram)[idx];
     document.querySelectorAll('#trainee-day-tabs .day-tab').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     loadDayExercisesState();
@@ -238,7 +251,7 @@ function renderProWorkoutCards() {
                 <div class="prev-weight-cell">${prevLabel}</div>
                 <input type="number" class="set-input-box" placeholder="كغ" value="${set.weight}" 
                     onchange="updateSetVal(${exIdx}, ${setIdx}, 'weight', this.value)">
-                <input type="number" class="set-input-box" placeholder="${ex.reps}" value="${set.reps}" 
+                <input type="number" class="set-input-box" placeholder="${esc(ex.reps)}" value="${set.reps}" 
                     onchange="updateSetVal(${exIdx}, ${setIdx}, 'reps', this.value)">
                 <button class="set-check-btn" onclick="toggleSetComplete(${exIdx}, ${setIdx})">
                     <i class="fa-solid fa-check"></i>
@@ -252,10 +265,10 @@ function renderProWorkoutCards() {
                     <div class="pro-ex-title-group">
                         <div class="ex-number-badge">${exIdx + 1}</div>
                         <div>
-                            <div class="pro-ex-title">${ex.name}</div>
+                            <div class="pro-ex-title">${esc(ex.name)}</div>
                             <div class="pro-ex-sub">
                                 <span><i class="fa-solid fa-layer-group"></i> ${completedCount}/${ex.setsData.length} جولات</span>
-                                <span><i class="fa-solid fa-repeat"></i> ${ex.reps}</span>
+                                <span><i class="fa-solid fa-repeat"></i> ${esc(ex.reps)}</span>
                                 <span><i class="fa-regular fa-clock"></i> ${ex.restSec || 90} ث</span>
                             </div>
                         </div>
@@ -264,7 +277,7 @@ function renderProWorkoutCards() {
                 </div>
 
                 <div class="pro-ex-body ${ex.expanded ? '' : 'hidden'}">
-                    ${ex.notes ? `<div class="coach-tip-banner"><i class="fa-solid fa-lightbulb"></i> ${ex.notes}</div>` : ''}
+                    ${ex.notes ? `<div class="coach-tip-banner"><i class="fa-solid fa-lightbulb"></i> ${esc(ex.notes)}</div>` : ''}
                     
                     <div class="sets-table-header">
                         <span>جولة</span>
@@ -427,7 +440,7 @@ window.finishWorkout = async () => {
     });
 
     if (completedSets === 0) {
-        alert("يرجى إتمام جولة واحدة على الأقل قبل حفظ التمرين!");
+        showErr("يرجى إتمام جولة واحدة على الأقل قبل حفظ التمرين!");
         return;
     }
 
@@ -457,7 +470,7 @@ window.finishWorkout = async () => {
         document.getElementById('trainee-session-note').value = '';
         showToast("تم حفظ الجلسة وإرسال تقرير الأوزان للمدرب بنجاح!");
     } catch (err) {
-        alert("حدث خطأ أثناء الحفظ: " + err.message);
+        showErr("حدث خطأ أثناء الحفظ: " + err.message);
     }
 };
 
@@ -495,11 +508,11 @@ async function loadTraineeHistory() {
     list.innerHTML = logs.map(l => `
         <div class="log-card">
             <div style="display:flex; justify-content:space-between;">
-                <strong>${l.day}</strong>
-                <span class="text-muted">${l.date}</span>
+                <strong>${esc(l.day)}</strong>
+                <span class="text-muted">${esc(l.date)}</span>
             </div>
             <p class="mt-half" style="color:var(--primary); font-weight:700;">الحجم المرفوع: ${l.volume?.toLocaleString() || 0} كغ (${l.setsDone} جولات)</p>
-            <p class="text-muted mt-half">${l.details || ''}</p>
+            <p class="text-muted mt-half">${esc(l.details)}</p>
         </div>
     `).join('');
 }
@@ -538,10 +551,14 @@ async function renderCoachDashboard() {
 
     const reqSnap = await getDocs(collection(db, "joinRequests"));
     const requests = [];
-    reqSnap.forEach(d => requests.push(d.data()));
+    reqSnap.forEach(d => requests.push({ ...d.data(), rid: d.id }));
 
     document.getElementById('stat-total-clients').textContent = trainees.length;
-    document.getElementById('stat-compliance').textContent = trainees.length > 0 ? "٩٣٪" : "٠٪";
+    document.getElementById('stat-compliance').textContent = (() => {
+        const wk = Date.now() - 7 * 864e5;
+        const active = new Set(logs.filter(l => l.timestamp > wk).map(l => l.traineeId));
+        return trainees.length ? Math.round(active.size / trainees.length * 100) + "٪" : "٠٪";
+    })();
     document.getElementById('stat-total-logs').textContent = logs.length;
     document.getElementById('req-count-badge').textContent = requests.length;
 
@@ -550,23 +567,23 @@ async function renderCoachDashboard() {
         : logs.map(log => `
             <div class="log-card">
                 <div style="display:flex; justify-content:space-between;">
-                    <strong><i class="fa-solid fa-user"></i> ${log.traineeName} — ${log.day}</strong>
-                    <span class="text-muted">${log.date}</span>
+                    <strong><i class="fa-solid fa-user"></i> ${esc(log.traineeName)} — ${esc(log.day)}</strong>
+                    <span class="text-muted">${esc(log.date)}</span>
                 </div>
-                <p class="mt-half">الحجم: <strong>${log.volume?.toLocaleString() || 0} كغ</strong> | ${log.details}</p>
-                <p class="text-muted">ملاحظة المتدرب: <em>${log.note}</em></p>
+                <p class="mt-half">الحجم: <strong>${log.volume?.toLocaleString() || 0} كغ</strong> | ${esc(log.details)}</p>
+                <p class="text-muted">ملاحظة المتدرب: <em>${esc(log.note)}</em></p>
             </div>
         `).join('');
 
     document.getElementById('clients-list').innerHTML = trainees.map(client => `
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-                <h3>${client.name}</h3>
-                <span class="tag-success">${client.compliance || 'نشط'}</span>
+                <h3>${esc(client.name)}</h3>
+                <span class="tag-success">${esc(client.compliance || 'نشط')}</span>
             </div>
-            <p class="text-muted mt-half">رقم الاشتراك: <strong>${client.id}</strong> | الرمز: ${client.pass}</p>
-            <p class="text-muted">الهدف: ${client.goal}</p>
-            <button class="btn-secondary full-width mt-1" onclick="openProgramEditor('${client.id}', '${client.name}')">
+            <p class="text-muted mt-half">رقم الاشتراك: <strong>${esc(client.id)}</strong> | الرمز: ${esc(client.pass)}</p>
+            <p class="text-muted">الهدف: ${esc(client.goal)}</p>
+            <button class="btn-secondary full-width mt-1" data-id="${esc(client.id)}" data-name="${esc(client.name)}" onclick="openProgramEditor(this.dataset.id, this.dataset.name)">
                 <i class="fa-solid fa-pen-to-square"></i> تعديل البرنامج التدريبي
             </button>
         </div>
@@ -576,11 +593,11 @@ async function renderCoachDashboard() {
         ? '<p class="text-muted">لا توجد طلبات اشتراك جديدة.</p>'
         : requests.map(req => `
             <div class="card">
-                <h3>${req.name}</h3>
-                <p class="text-primary">${req.package}</p>
-                <p>الهاتف: ${req.phone}</p>
-                <p>الهدف: ${req.goal}</p>
-                <button class="btn-primary full-width mt-1" onclick="approveRequest('${req.name}', '${req.goal}')">تفعيل كمشترك</button>
+                <h3>${esc(req.name)}</h3>
+                <p class="text-primary">${esc(req.package)}</p>
+                <p>الهاتف: ${esc(req.phone)}</p>
+                <p>الهدف: ${esc(req.goal)}</p>
+                <button class="btn-primary full-width mt-1" data-rid="${esc(req.rid)}" onclick="approveRequest(this.dataset.rid)">تفعيل كمشترك</button>
             </div>
         `).join('');
 }
@@ -602,7 +619,7 @@ window.handleAddClient = async (e) => {
     const goal = document.getElementById('new-client-goal').value.trim();
 
     const checkSnap = await getDoc(doc(db, "users", id));
-    if (checkSnap.exists()) return alert("رقم الاشتراك مستخدم مسبقاً!");
+    if (checkSnap.exists()) return showErr("رقم الاشتراك مستخدم مسبقاً!");
 
     await setDoc(doc(db, "users", id), { id, pass, name, role: "trainee", goal, compliance: "١٠٠٪" });
     await setDoc(doc(db, "programs", id), { days: { "اليوم ١: تدريب عام": [] }, lastWeights: {} });
@@ -613,12 +630,20 @@ window.handleAddClient = async (e) => {
     showToast(`تمت إضافة المشترك ${name} بنجاح!`);
 };
 
-window.approveRequest = async (name, goal) => {
-    const newId = String(Math.floor(102 + Math.random() * 890));
-    await setDoc(doc(db, "users", newId), { id: newId, pass: "123", name, role: "trainee", goal, compliance: "جديد" });
-    await setDoc(doc(db, "programs", newId), { days: { "اليوم ١: تدريب تأسيسي": [] }, lastWeights: {} });
-    renderCoachDashboard();
-    showToast(`تم تفعيل حساب ${name} برقم ${newId} والرمز 123`);
+window.approveRequest = async (rid) => {
+    try {
+        const reqSnap = await getDoc(doc(db, "joinRequests", rid));
+        if (!reqSnap.exists()) return;
+        const { name, goal } = reqSnap.data();
+        let newId;
+        do { newId = String(Math.floor(102 + Math.random() * 890)); }
+        while ((await getDoc(doc(db, "users", newId))).exists());
+        await setDoc(doc(db, "users", newId), { id: newId, pass: "123", name, role: "trainee", goal, compliance: "جديد" });
+        await setDoc(doc(db, "programs", newId), { days: { "اليوم ١: تدريب تأسيسي": [] }, lastWeights: {} });
+        await deleteDoc(doc(db, "joinRequests", rid));
+        renderCoachDashboard();
+        showToast(`تم تفعيل حساب ${name} برقم ${newId} والرمز 123`);
+    } catch (err) { showErr("تعذر التفعيل: " + err.message); }
 };
 
 window.openProgramEditor = async (clientId, clientName) => {
@@ -639,20 +664,20 @@ window.closeEditor = () => document.getElementById('program-editor').classList.a
 
 function renderEditorDays() {
     const days = Object.keys(selectedClientProgram);
-    document.getElementById('editor-day-tabs').innerHTML = days.map(day => `
-        <button class="day-tab ${day === selectedEditorDay ? 'active' : ''}" onclick="selectEditorDay('${day}')">${day}</button>
+    document.getElementById('editor-day-tabs').innerHTML = days.map((day, i) => `
+        <button class="day-tab ${day === selectedEditorDay ? 'active' : ''}" onclick="selectEditorDay(${i})">${esc(day)}</button>
     `).join('');
 }
 
-window.selectEditorDay = (day) => {
-    selectedEditorDay = day;
+window.selectEditorDay = (i) => {
+    selectedEditorDay = Object.keys(selectedClientProgram)[i];
     renderEditorDays();
     renderEditorExercises();
 };
 
 window.addNewDayToClient = async () => {
     const dayName = document.getElementById('new-day-name').value.trim();
-    if (!dayName) return;
+    if (!dayName || selectedClientProgram[dayName]) return;
     selectedClientProgram[dayName] = [];
     selectedEditorDay = dayName;
     document.getElementById('new-day-name').value = '';
@@ -669,7 +694,7 @@ function renderEditorExercises() {
         : exercises.map((ex, idx) => `
             <div class="editor-ex-item">
                 <div>
-                    <strong>${ex.name}</strong>
+                    <strong>${esc(ex.name)}</strong>
                     <span class="text-muted"> (${ex.sets} جولات × ${ex.reps} | راحة: ${ex.restSec || 90} ث)</span>
                 </div>
                 <button class="btn-danger btn-sm" onclick="removeExercise(${idx})"><i class="fa-solid fa-trash"></i></button>
@@ -684,7 +709,7 @@ window.addExerciseToClient = async () => {
     const restSec = parseInt(document.getElementById('new-ex-rest').value) || 90;
     const notes = document.getElementById('new-ex-notes').value.trim();
 
-    if (!name || !sets || !reps) return alert("يرجى تعبئة الحقول الأساسية.");
+    if (!name || !sets || !reps) return showErr("يرجى تعبئة الحقول الأساسية.");
 
     selectedClientProgram[selectedEditorDay].push({ name, sets, reps, restSec, notes });
     document.getElementById('new-ex-name').value = '';
@@ -712,3 +737,24 @@ async function syncProgramToCloud() {
         lastWeights: lastWeights
     });
 }
+
+// ========================================================
+// تفاعلات الواجهة (حركة، توهج، إغلاق النوافذ)
+// ========================================================
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); });
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); }));
+window.addEventListener('scroll', () => document.getElementById('main-navbar').classList.toggle('scrolled', window.scrollY > 10), { passive: true });
+document.addEventListener('pointermove', e => {
+    const c = e.target.closest?.('.card, .stat-card');
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    c.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    c.style.setProperty('--my', `${e.clientY - r.top}px`);
+});
+const revealObserver = new IntersectionObserver(entries => entries.forEach(en => {
+    if (en.isIntersecting) { en.target.classList.add('in'); revealObserver.unobserve(en.target); }
+}), { threshold: 0.12 });
+document.querySelectorAll('#landing-page .card, #landing-page .section-header-center, .calc-container').forEach(el => {
+    el.classList.add('reveal');
+    revealObserver.observe(el);
+});

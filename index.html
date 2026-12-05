@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#090b0e">
     <title>كوتش برو | منصة التدريب الشخصي والمتابعة الذكية</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=4">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -410,6 +410,20 @@
                         </div>
                     </div>
 
+                    <div class="tpl-box">
+                        <h4><i class="fa-solid fa-layer-group"></i> قوالب جاهزة</h4>
+                        <div class="tpl-row mt-half">
+                            <select id="tpl-select"></select>
+                            <button class="btn-primary btn-sm" onclick="applyTemplate('new')">يوم جديد من القالب</button>
+                            <button class="btn-secondary btn-sm" onclick="applyTemplate('append')">إضافة لليوم الحالي</button>
+                            <button class="btn-secondary btn-sm" onclick="saveDayAsTemplate()"><i class="fa-solid fa-bookmark"></i> حفظ اليوم كقالب</button>
+                            <button class="btn-danger btn-sm" onclick="removeCurrentDay()"><i class="fa-solid fa-trash"></i> حذف اليوم</button>
+                        </div>
+                        <h4 class="mt-1"><i class="fa-solid fa-dumbbell"></i> بنك التمارين (اضغط لإضافة تمرين لليوم)</h4>
+                        <div class="tpl-row mt-half"><select id="lib-group" onchange="renderLibrary()"></select></div>
+                        <div class="chips" id="lib-chips"></div>
+                    </div>
+
                     <div id="editor-exercises-list" class="mt-1"></div>
 
                     <div class="add-exercise-form">
@@ -437,6 +451,6 @@
     <!-- إشعار منبثق -->
     <div id="toast" class="toast hidden"></div>
 
-    <script type="module" src="app.js"></script>
+    <script type="module" src="app.js?v=4"></script>
 </body>
 </html>

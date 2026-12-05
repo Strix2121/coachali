@@ -624,6 +624,7 @@ window.openProgramEditor = async (clientId, clientName) => {
     selectedEditorDay = days[0];
     renderEditorDays();
     renderEditorExercises();
+    initEditorTools();
 };
 
 window.closeEditor = () => document.getElementById('program-editor').classList.add('hidden');
@@ -655,17 +656,22 @@ window.addNewDayToClient = async () => {
 function renderEditorExercises() {
     const list = document.getElementById('editor-exercises-list');
     const exercises = selectedClientProgram[selectedEditorDay] || [];
-    list.innerHTML = exercises.length === 0 
-        ? '<p class="text-muted">لا توجد تمارين في هذا اليوم بعد.</p>'
-        : exercises.map((ex, idx) => `
-            <div class="editor-ex-item">
-                <div>
-                    <strong>${esc(ex.name)}</strong>
-                    <span class="text-muted"> (${ex.sets} جولات × ${ex.reps} | راحة: ${ex.restSec || 90} ث)</span>
+    list.innerHTML = exercises.length === 0
+        ? '<p class="text-muted">لا توجد تمارين في هذا اليوم — طبّق قالباً أو أضف من بنك التمارين.</p>'
+        : `<div class="ex-edit ex-head text-muted"><span>التمرين</span><span>جولات</span><span>تكرار</span><span>راحة (ث)</span><span>ملاحظات</span><span></span></div>` +
+        exercises.map((ex, i) => `
+            <div class="editor-ex-item ex-edit">
+                <input class="ee-name" value="${esc(ex.name)}" placeholder="اسم التمرين" onchange="editEx(${i},'name',this.value)">
+                <input type="number" value="${esc(ex.sets)}" title="الجولات" onchange="editEx(${i},'sets',this.value)">
+                <input value="${esc(ex.reps)}" title="التكرارات" onchange="editEx(${i},'reps',this.value)">
+                <input type="number" value="${esc(ex.restSec || 90)}" title="الراحة بالثواني" onchange="editEx(${i},'restSec',this.value)">
+                <input class="ee-n" value="${esc(ex.notes || '')}" placeholder="ملاحظات" onchange="editEx(${i},'notes',this.value)">
+                <div class="ee-btns">
+                    <button class="btn-secondary btn-sm" onclick="moveEx(${i},-1)">↑</button>
+                    <button class="btn-secondary btn-sm" onclick="moveEx(${i},1)">↓</button>
+                    <button class="btn-danger btn-sm" onclick="removeExercise(${i})"><i class="fa-solid fa-trash"></i></button>
                 </div>
-                <button class="btn-danger btn-sm" onclick="removeExercise(${idx})"><i class="fa-solid fa-trash"></i></button>
-            </div>
-        `).join('');
+            </div>`).join('');
 }
 
 window.addExerciseToClient = async () => {
@@ -724,3 +730,115 @@ document.querySelectorAll('#landing-page .card, #landing-page .section-header-ce
     el.classList.add('reveal');
     revealObserver.observe(el);
 });
+
+
+// ========================================================
+// قوالب المدرب وبنك التمارين (قابلة للتعديل بعد التطبيق)
+// ========================================================
+const LIB = {
+    "صدر": [["ضغط بار مستوي",4,"8-10",120],["ضغط دمبل مائل للأعلى",4,"8-12",90],["تجميع كيبل",3,"12-15",60],["تجميع دمبل",3,"10-12",90],["ضغط جهاز",3,"10-12",90],["متوازي (Dips)",3,"8-12",90]],
+    "ظهر": [["سحب أمامي واسع",4,"10-12",90],["تجديف بار",4,"8-10",120],["تجديف كيبل جالس",3,"10-12",90],["سحب ذراع مستقيم",3,"12-15",60],["رفعة ميتة",3,"5-6",180],["عقلة",3,"6-10",120]],
+    "أكتاف": [["ضغط أكتاف دمبل",4,"8-10",90],["رفرفة جانبي",4,"12-15",60],["رفرفة أمامي",3,"12-15",60],["رفرفة خلفي",3,"12-15",60],["ضغط أرنولد",3,"10-12",90],["سحب للوجه",3,"15",60]],
+    "باي": [["باي بار",3,"8-12",75],["باي دمبل تبادلي",3,"10-12",60],["باي هامر",3,"10-12",60],["باي تركيز",3,"12",60]],
+    "ترايسبس": [["ترايسبس حبل",3,"12-15",60],["ترايسبس فرنسي",3,"10-12",75],["ضغط ضيق",3,"8-10",90],["ترايسبس خلف الرأس كيبل",3,"12",60]],
+    "أرجل": [["سكوات بار",4,"6-10",150],["ضغط أرجل",4,"10-12",120],["رومانيان ديدلفت",3,"8-10",120],["تمديد أرجل",3,"12-15",60],["ثني أرجل",3,"12",60],["لانجز",3,"10 لكل رجل",90],["سمانة واقف",4,"15",45]],
+    "بطن": [["كرنش",3,"15-20",45],["رفع أرجل",3,"12-15",45],["بلانك",3,"45 ثانية",45],["كرنش كيبل",3,"12-15",45]]
+};
+const TPL = {
+    "دفع Push": ["ضغط بار مستوي","ضغط دمبل مائل للأعلى","تجميع كيبل","ضغط أكتاف دمبل","رفرفة جانبي","ترايسبس حبل"],
+    "سحب Pull": ["سحب أمامي واسع","تجديف بار","تجديف كيبل جالس","رفرفة خلفي","باي بار","باي هامر"],
+    "أرجل Legs": ["سكوات بار","ضغط أرجل","رومانيان ديدلفت","تمديد أرجل","ثني أرجل","سمانة واقف"],
+    "علوي Upper": ["ضغط بار مستوي","تجديف بار","ضغط أكتاف دمبل","سحب أمامي واسع","باي دمبل تبادلي","ترايسبس فرنسي"],
+    "جسم كامل Full Body": ["سكوات بار","ضغط بار مستوي","تجديف بار","ضغط أكتاف دمبل","باي بار","بلانك"],
+    "صدر وترايسبس": ["ضغط بار مستوي","ضغط دمبل مائل للأعلى","تجميع دمبل","ضغط ضيق","ترايسبس حبل","ترايسبس فرنسي"],
+    "ظهر وباي": ["رفعة ميتة","سحب أمامي واسع","تجديف كيبل جالس","سحب ذراع مستقيم","باي بار","باي تركيز"],
+    "أكتاف وبطن": ["ضغط أرنولد","رفرفة جانبي","رفرفة أمامي","رفرفة خلفي","كرنش","رفع أرجل"]
+};
+const LIB_MAP = Object.fromEntries(Object.values(LIB).flat().map(e => [e[0], e]));
+const mkEx = (e) => ({ name: e[0], sets: e[1], reps: e[2], restSec: e[3], notes: '' });
+let customTemplates = [];
+
+async function initEditorTools() {
+    try {
+        const snap = await getDocs(collection(db, "templates"));
+        customTemplates = [];
+        snap.forEach(d => customTemplates.push({ id: d.id, ...d.data() }));
+    } catch (e) { customTemplates = []; }
+    document.getElementById('tpl-select').innerHTML =
+        `<optgroup label="قوالب جاهزة">${Object.keys(TPL).map(k => `<option value="b:${esc(k)}">${esc(k)}</option>`).join('')}</optgroup>` +
+        (customTemplates.length ? `<optgroup label="قوالبي">${customTemplates.map(t => `<option value="c:${esc(t.id)}">${esc(t.name)}</option>`).join('')}</optgroup>` : '');
+    const g = document.getElementById('lib-group');
+    if (!g.options.length) g.innerHTML = Object.keys(LIB).map(k => `<option>${k}</option>`).join('');
+    window.renderLibrary();
+}
+
+function currentTemplate() {
+    const [kind, key] = document.getElementById('tpl-select').value.split(/:(.*)/s);
+    if (kind === 'b') return { name: key, list: TPL[key].map(n => mkEx(LIB_MAP[n])) };
+    const t = customTemplates.find(x => x.id === key);
+    return t ? { name: t.name, list: JSON.parse(JSON.stringify(t.exercises)) } : null;
+}
+
+window.applyTemplate = async (mode) => {
+    const t = currentTemplate();
+    if (!t) return;
+    if (mode === 'new') {
+        let name = t.name, n = 2;
+        while (selectedClientProgram[name]) name = `${t.name} ${n++}`;
+        selectedClientProgram[name] = t.list;
+        selectedEditorDay = name;
+    } else {
+        selectedClientProgram[selectedEditorDay].push(...t.list);
+    }
+    await syncProgramToCloud();
+    renderEditorDays(); renderEditorExercises();
+    showToast(`تم تطبيق «${t.name}» — عدّل التمارين كما تريد`);
+};
+
+window.saveDayAsTemplate = async () => {
+    const list = selectedClientProgram[selectedEditorDay] || [];
+    if (!list.length) return showErr("لا توجد تمارين في هذا اليوم لحفظها");
+    const name = (window.prompt("اسم القالب:", shortDay(selectedEditorDay)) || '').trim();
+    if (!name) return;
+    try {
+        await addDoc(collection(db, "templates"), { name, exercises: list, createdAt: Date.now() });
+        await initEditorTools();
+        showToast("تم حفظ القالب ضمن «قوالبي»");
+    } catch (e) { showErr("تعذر الحفظ: " + e.message); }
+};
+
+window.renderLibrary = () => {
+    const g = document.getElementById('lib-group').value;
+    document.getElementById('lib-chips').innerHTML = (LIB[g] || []).map(e =>
+        `<button class="chip" data-n="${esc(e[0])}" onclick="addFromLibrary(this.dataset.n)">+ ${esc(e[0])}</button>`).join('');
+};
+
+window.addFromLibrary = async (name) => {
+    selectedClientProgram[selectedEditorDay].push(mkEx(LIB_MAP[name]));
+    await syncProgramToCloud();
+    renderEditorExercises();
+    showToast(`أُضيف: ${name}`);
+};
+
+window.editEx = async (i, field, value) => {
+    const ex = selectedClientProgram[selectedEditorDay][i];
+    ex[field] = (field === 'sets' || field === 'restSec') ? (parseInt(value) || ex[field]) : value.trim();
+    await syncProgramToCloud();
+};
+
+window.moveEx = async (i, d) => {
+    const a = selectedClientProgram[selectedEditorDay], j = i + d;
+    if (j < 0 || j >= a.length) return;
+    [a[i], a[j]] = [a[j], a[i]];
+    await syncProgramToCloud();
+    renderEditorExercises();
+};
+
+window.removeCurrentDay = async () => {
+    if (Object.keys(selectedClientProgram).length < 2) return showErr("لازم يبقى يوم واحد على الأقل");
+    if (!confirm(`حذف «${selectedEditorDay}» بكل تمارينه؟`)) return;
+    delete selectedClientProgram[selectedEditorDay];
+    selectedEditorDay = Object.keys(selectedClientProgram)[0];
+    await syncProgramToCloud();
+    renderEditorDays(); renderEditorExercises();
+};

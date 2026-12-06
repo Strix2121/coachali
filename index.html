@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
+    <div id="scroll-progress"></div>
 
     <!-- شريط التنقل العلوي -->
     <nav class="navbar" id="main-navbar">
@@ -22,9 +23,11 @@
         </div>
         <ul class="nav-links" id="public-nav">
             <li><a href="#about">المنهجية</a></li>
+            <li><a href="#how">كيف تبدأ</a></li>
             <li><a href="#transformations">التحولات</a></li>
             <li><a href="#calculator">حاسبة السعرات</a></li>
             <li><a href="#packages">الباقات</a></li>
+            <li><a href="#faq">الأسئلة</a></li>
             <li><button class="btn-primary" onclick="openLoginModal()"><i class="fa-solid fa-right-to-bracket"></i> دخول المشتركين</button></li>
         </ul>
         <div class="user-nav hidden" id="app-nav">
@@ -48,12 +51,31 @@
                     <button class="btn-secondary btn-lg" onclick="openLoginModal()">بوابة المشتركين</button>
                 </div>
                 <div class="hero-stats">
-                    <div class="h-stat"><strong>+٢٥٠</strong><span>متدرب ناجح</span></div>
-                    <div class="h-stat"><strong>٨ سنوات</strong><span>خبرة ميدانية</span></div>
-                    <div class="h-stat"><strong>١٠٠٪</strong><span>تخصيص مرن</span></div>
+                    <div class="h-stat"><strong data-count="250" data-prefix="+">+٢٥٠</strong><span>متدرب ناجح</span></div>
+                    <div class="h-stat"><strong data-count="8" data-suffix=" سنوات">٨ سنوات</strong><span>خبرة ميدانية</span></div>
+                    <div class="h-stat"><strong data-count="100" data-suffix="٪">١٠٠٪</strong><span>تخصيص مرن</span></div>
                 </div>
             </div>
+
+            <div class="hero-visual" aria-hidden="true">
+                <div class="phone">
+                    <div class="ph-head"><div class="ph-logo"><i class="fa-solid fa-heart-pulse"></i></div><div><strong>برنامجي التدريبي</strong><small>الأسبوع 3 · يوم Push</small></div></div>
+                    <div class="ph-days"><span>1</span><span class="on">2</span><span>3</span><span>4</span><span>5</span></div>
+                    <div class="ph-ex">
+                        <div class="ph-ex-top"><b>1</b><strong>ضغط دمبل مائل للأعلى</strong></div>
+                        <div class="ph-set"><i>1</i><em>24</em><em>10</em><u class="fa-solid fa-check"></u></div>
+                        <div class="ph-set"><i>2</i><em>26</em><em>10</em><u class="fa-solid fa-check"></u></div>
+                        <div class="ph-set"><i>3</i><em>28</em><em>8</em><u class="fa-solid fa-check"></u></div>
+                    </div>
+                    <div class="ph-bar"><i></i></div>
+                </div>
+                <div class="float-chip c1"><i class="fa-solid fa-fire"></i> 2,150 سعرة اليوم</div>
+                <div class="float-chip c2"><i class="fa-solid fa-circle-check"></i> 12 من 12 جولة</div>
+                <div class="float-chip c3"><i class="fa-solid fa-arrow-trend-up"></i> +8% حجم التدريب</div>
+            </div>
         </header>
+
+        <div class="ticker" aria-hidden="true"><div class="ticker-track"><span>برامج مخصصة لهدفك</span><span class="dot">✦</span><span>متابعة لحظية مع مدربك</span><span class="dot">✦</span><span>مكتبة تمارين بالشرح والفيديو</span><span class="dot">✦</span><span>تتبع السعرات والماكروز</span><span class="dot">✦</span><span>إحصائيات تقدم واضحة</span><span class="dot">✦</span><span>يعمل على جوالك</span><span class="dot">✦</span><span>برامج مخصصة لهدفك</span><span class="dot">✦</span><span>متابعة لحظية مع مدربك</span><span class="dot">✦</span><span>مكتبة تمارين بالشرح والفيديو</span><span class="dot">✦</span><span>تتبع السعرات والماكروز</span><span class="dot">✦</span><span>إحصائيات تقدم واضحة</span><span class="dot">✦</span><span>يعمل على جوالك</span><span class="dot">✦</span></div></div>
 
         <section id="about" class="section">
             <div class="section-header-center">
@@ -76,6 +98,19 @@
                     <h3>إشراف مباشر من المدرب</h3>
                     <p>تصل تقارير جلساتك وأوزانك إلى المدرب فور انتهاء التمرين لتحليل الأداء وتعديل الخطة.</p>
                 </div>
+            </div>
+        </section>
+
+        <section id="how" class="section">
+            <div class="section-header-center">
+                <span class="kicker">ثلاث خطوات فقط</span>
+                <h2 class="section-title">كيف تبدأ رحلتك؟</h2>
+                <p>من الطلب إلى أول تمرين في يوم واحد</p>
+            </div>
+            <div class="steps">
+                <div class="card step"><span class="step-n">01</span><h3>اختر باقتك</h3><p>اطلب اشتراكك وحدد هدفك: تضخيم، تنشيف، أو لياقة عامة.</p></div>
+                <div class="card step"><span class="step-n">02</span><h3>استلم برنامجك</h3><p>يصمم لك المدرب جدولاً مخصصاً وأهدافاً غذائية، وتصلك بيانات دخولك.</p></div>
+                <div class="card step"><span class="step-n">03</span><h3>تمرّن وتابع تقدمك</h3><p>سجّل أوزانك وجولاتك ووجباتك، ويتابعك مدربك لحظة بلحظة.</p></div>
             </div>
         </section>
 
@@ -188,8 +223,24 @@
             </div>
         </section>
 
+        <section id="faq" class="section">
+            <div class="section-header-center">
+                <span class="kicker">أسئلة شائعة</span>
+                <h2 class="section-title">كل ما تريد معرفته</h2>
+            </div>
+            <div class="faq"><details class="faq-item"><summary>هل أحتاج لخبرة سابقة؟</summary><p>لا. تُبنى البرامج على مستواك من مبتدئ إلى متقدم، ولكل تمرين شرح خطوة بخطوة داخل مكتبة التمارين.</p></details><details class="faq-item"><summary>كيف يتابعني المدرب؟</summary><p>كل جولة ووزن ووجبة تسجلها تظهر لمدربك مباشرة مع إحصائيات تقدمك، ويصله تنبيه إذا غبت عن التمرين.</p></details><details class="faq-item"><summary>هل يعمل على الجوال؟</summary><p>نعم، التطبيق مصمم للجوال أولاً ويعمل من المتصفح بدون تثبيت.</p></details><details class="faq-item"><summary>هل يمكن تعديل البرنامج؟</summary><p>يعدّله المدرب حسب تقدمك، وتستطيع تعديل الأوزان والراحة وعدد الجولات بنفسك أثناء التمرين.</p></details><details class="faq-item"><summary>كيف أشترك؟</summary><p>اختر الباقة واملأ طلب الاشتراك، وسيتواصل معك المدرب لتفعيل حسابك وإرسال بيانات الدخول.</p></details></div>
+        </section>
+
+        <div class="cta-banner">
+            <h2>جاهز لتبدأ تحولك؟</h2>
+            <p>انضم الآن واحصل على برنامج مصمم لهدفك ومتابعة حقيقية خطوة بخطوة</p>
+            <a href="#packages" class="btn-light btn-lg">ابدأ الآن <i class="fa-solid fa-arrow-left"></i></a>
+        </div>
+
         <footer class="footer">
-            <p>جميع الحقوق محفوظة &copy; ٢٠٢٦ <span class="site-name">كوتش برو</span> للتدريب الرياضي</p>
+            <div class="footer-brand"><div class="logo"><i class="fa-solid fa-bolt"></i> <span class="site-name">كوتش برو</span></div><p>تدريب علمي ومتابعة ذكية لكل متدرب</p></div>
+            <div class="footer-links"><a href="#about">المنهجية</a><a href="#how">كيف تبدأ</a><a href="#packages">الباقات</a><a href="#faq">الأسئلة</a><a href="#" onclick="openLoginModal(); return false;">دخول المشتركين</a></div>
+            <p class="copy">جميع الحقوق محفوظة &copy; ٢٠٢٦ <span class="site-name">كوتش برو</span> للتدريب الرياضي</p>
         </footer>
     </main>
 
@@ -200,11 +251,7 @@
         <div class="modal-content">
             <span class="close-btn" onclick="closeModal('login-modal')">&times;</span>
             <h2><i class="fa-solid fa-lock"></i> بوابة الدخول</h2>
-            <div class="demo-credentials">
-                <p><strong>حسابات التجربة السريعة:</strong></p>
-                <p>المدرب: رقم <code>100</code> | الرمز <code>123</code></p>
-                <p>المتدرب: رقم <code>101</code> | الرمز <code>123</code></p>
-            </div>
+            <p class="text-muted mt-half">أدخل رقم الاشتراك وكلمة المرور اللذين أرسلهما لك مدربك</p>
             <form onsubmit="handleLogin(event)">
                 <div class="form-group">
                     <label>رقم الاشتراك</label>

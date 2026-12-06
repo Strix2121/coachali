@@ -736,7 +736,7 @@ document.addEventListener('pointermove', e => {
 const revealObserver = new IntersectionObserver(entries => entries.forEach(en => {
     if (en.isIntersecting) { en.target.classList.add('in'); revealObserver.unobserve(en.target); }
 }), { threshold: 0.12 });
-document.querySelectorAll('#landing-page .card, #landing-page .section-header-center, .calc-container').forEach(el => {
+document.querySelectorAll('#landing-page .card, #landing-page .section-header-center, .calc-container, .faq-item, .cta-banner').forEach(el => {
     el.classList.add('reveal');
     revealObserver.observe(el);
 });
@@ -1391,3 +1391,19 @@ window.toggleTheme = () => {
     try { localStorage.setItem('cp_theme', light ? 'light' : 'dark'); } catch (e) {}
     applyTheme();
 };
+
+
+// ---- شريط تقدم التمرير + عدّاد الأرقام ----
+window.addEventListener('scroll', () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    document.getElementById('scroll-progress').style.width = (max > 0 ? window.scrollY / max * 100 : 0) + '%';
+}, { passive: true });
+document.querySelectorAll('[data-count]').forEach(el => {
+    const to = +el.dataset.count, pre = el.dataset.prefix || '', suf = el.dataset.suffix || '', t0 = performance.now();
+    const tick = (t) => {
+        const k = Math.min(1, (t - t0) / 1800), v = Math.round(to * (1 - Math.pow(1 - k, 3)));
+        el.textContent = pre + v.toLocaleString('ar-EG') + suf;
+        if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+});

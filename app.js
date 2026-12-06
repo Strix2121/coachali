@@ -162,6 +162,7 @@ function setupAppView() {
     document.getElementById('app-nav').classList.remove('hidden');
     document.getElementById('welcome-user').innerHTML = `<i class="fa-solid fa-user"></i> ${esc(currentUser.name)}`;
     document.body.classList.toggle('trainee-mode', currentUser.role === 'trainee');
+    applyTheme();
 
     if (currentUser.role === 'trainee') {
         document.getElementById('trainee-dashboard').classList.remove('hidden');
@@ -179,6 +180,7 @@ window.logout = () => {
     clearInterval(sessionClockInterval);
     sessionRunning = false;
     document.body.classList.remove('trainee-mode');
+    applyTheme();
     window.stopTimer();
     document.getElementById('trainee-dashboard').classList.add('hidden');
     document.getElementById('coach-dashboard').classList.add('hidden');
@@ -217,6 +219,10 @@ async function initTraineeApp() {
     try { await loadTraineeApp(); } catch (e) { showErr("تعذر تحميل برنامجك: " + e.message); }
 }
 async function loadTraineeApp() {
+    try {
+        const cs = await getDoc(doc(db, "users", currentUser.coachId || '100'));
+        document.getElementById('t-coach').textContent = cs.exists() ? `مدربك: ${cs.data().name}` : '';
+    } catch (e) {}
     document.getElementById('t-date').textContent = new Date().toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long' });
     const progSnap = await getDoc(doc(db, "programs", currentUser.id));
     currentUserProgram = progSnap.exists() ? (progSnap.data().days || {}) : {};
@@ -273,6 +279,9 @@ function loadDayExercisesState() {
         const setsData = sv?.sets?.length ? sv.sets : Array.from({ length: n }, () => ({ weight: '', reps: '', completed: false }));
         return { ...ex, restSec: sv?.rest ?? ex.restSec ?? 90, setsData };
     });
+    const bx = document.getElementById('workout-container');
+    bx.classList.add('enter');
+    setTimeout(() => bx.classList.remove('enter'), 900);
     renderProWorkoutCards();
 }
 
@@ -287,7 +296,7 @@ function renderProWorkoutCards() {
         const done = ex.setsData.length > 0 && ex.setsData.every(s => s.completed);
         const mins = Math.round((ex.restSec / 60) * 10) / 10;
         const prev = previousPerformance[ex.name] ?? 0;
-        return `<div class="ex-card ${done ? 'done' : ''}">
+        return `<div class="ex-card ${done ? 'done' : ''} ${justCard === i ? 'pulse' : ''}" style="--i:${i}">
             <div class="ex-top"><span class="ex-num">${i + 1}</span><h3>${esc(ex.name)}</h3><button class="ex-info" data-n="${esc(ex.name)}" onclick="openExDetail(this.dataset.n)"><i class="fa-solid fa-circle-play"></i> كيف؟</button></div>
             ${ex.notes ? `<div class="ex-note"><i class="fa-solid fa-lightbulb"></i> ${esc(ex.notes)}</div>` : ''}
             <div class="ex-ctrls">
@@ -295,7 +304,7 @@ function renderProWorkoutCards() {
                 <div class="sets-box"><button onclick="removeLastSet(${i})">−</button><span>${ex.setsData.length} مجموعات</span><button onclick="addExtraSet(${i})">+</button></div>
             </div>
             <div class="grid-head"><span></span><span>الوزن (كغ)</span><span>العدات</span><span></span></div>
-            ${ex.setsData.map((s, j) => `<div class="set-line ${s.completed ? 'ok' : ''}">
+            ${ex.setsData.map((s, j) => `<div class="set-line ${s.completed ? 'ok' : ''} ${justDone === `${i}-${j}` ? 'just' : ''}">
                 <span class="set-n">${j + 1}</span>
                 <input type="number" inputmode="decimal" placeholder="${esc(prev)}" value="${esc(s.weight)}" onchange="updateSetVal(${i},${j},'weight',this.value)">
                 <input type="number" inputmode="numeric" placeholder="0" value="${esc(s.reps)}" onchange="updateSetVal(${i},${j},'reps',this.value)">
@@ -303,6 +312,7 @@ function renderProWorkoutCards() {
             </div>`).join('')}
         </div>`;
     }).join('');
+    justDone = null; justCard = null;
     updateDaySummary();
 }
 
@@ -311,6 +321,9 @@ window.updateSetVal = (i, j, f, v) => { activeExercisesState[i].setsData[j][f] =
 window.toggleSetComplete = (i, j) => {
     const ex = activeExercisesState[i], s = ex.setsData[j];
     s.completed = !s.completed;
+    justDone = s.completed ? `${i}-${j}` : null;
+    justCard = s.completed && ex.setsData.every(x => x.completed) ? i : null;
+    if (s.completed) navigator.vibrate?.(15);
     if (s.completed && ex.restSec > 0) startFloatingTimer(ex.restSec);
     queueSave();
     renderProWorkoutCards();
@@ -522,17 +535,18 @@ async function renderCoachDashboard() {
 async function loadCoachDashboard() {
     const usersSnap = await getDocs(collection(db, "users"));
     const trainees = [];
-    usersSnap.forEach(d => { if (d.data().role === 'trainee') trainees.push(d.data()); });
+    usersSnap.forEach(d => { const u = d.data(); if (u.role === 'trainee' && (u.coachId || '100') === currentUser.id) trainees.push(u); });
+    const mine = new Set(trainees.map(t => t.id));
 
     const logsSnap = await getDocs(query(collection(db, "workoutLogs"), orderBy("timestamp", "desc")));
     const logs = [];
-    logsSnap.forEach(d => logs.push(d.data()));
+    logsSnap.forEach(d => { if (mine.has(d.data().traineeId)) logs.push(d.data()); });
 
     const reqSnap = await getDocs(collection(db, "joinRequests"));
     const requests = [];
     reqSnap.forEach(d => requests.push({ ...d.data(), rid: d.id }));
     const nut = [];
-    try { const ns = await getDocs(collection(db, "nutrition")); ns.forEach(d => nut.push(d.data())); } catch (e) {}
+    try { const ns = await getDocs(collection(db, "nutrition")); ns.forEach(d => { if (mine.has(d.data().traineeId)) nut.push(d.data()); }); } catch (e) {}
     coachData = { trainees, logs, nut, requests };
 
     document.getElementById('stat-total-clients').textContent = trainees.length;
@@ -582,7 +596,7 @@ window.handleAddClient = async (e) => {
     const checkSnap = await getDoc(doc(db, "users", id));
     if (checkSnap.exists()) return showErr("رقم الاشتراك مستخدم مسبقاً!");
 
-    await setDoc(doc(db, "users", id), { id, pass, name, role: "trainee", goal, gender: document.getElementById('new-client-gender').value, compliance: "١٠٠٪" });
+    await setDoc(doc(db, "users", id), { id, pass, name, role: "trainee", coachId: currentUser.id, goal, gender: document.getElementById('new-client-gender').value, compliance: "١٠٠٪" });
     await setDoc(doc(db, "programs", id), { days: { "اليوم ١: تدريب عام": [] }, lastWeights: {} });
 
     window.closeModal('add-client-modal');
@@ -599,7 +613,7 @@ window.approveRequest = async (rid) => {
         let newId;
         do { newId = String(Math.floor(102 + Math.random() * 890)); }
         while ((await getDoc(doc(db, "users", newId))).exists());
-        await setDoc(doc(db, "users", newId), { id: newId, pass: "123", name, role: "trainee", goal, gender: gender || "", compliance: "جديد" });
+        await setDoc(doc(db, "users", newId), { id: newId, pass: "123", name, role: "trainee", coachId: currentUser.id, goal, gender: gender || "", compliance: "جديد" });
         await setDoc(doc(db, "programs", newId), { days: { "اليوم ١: تدريب تأسيسي": [] }, lastWeights: {} });
         await deleteDoc(doc(db, "joinRequests", rid));
         renderCoachDashboard();
@@ -1091,8 +1105,6 @@ function applySettings() {
     document.title = `${st.siteName} | منصة التدريب الشخصي والمتابعة الذكية`;
     document.querySelectorAll('.logo').forEach(l => l.innerHTML = `<i class="fa-solid ${esc(st.logoIcon)}"></i> <span>${esc(st.siteName)}</span>`);
     document.querySelectorAll('.site-name').forEach(e => e.textContent = st.siteName);
-    const tc = document.getElementById('t-coach');
-    if (tc) tc.textContent = st.coachName ? `مدربك: ${st.coachName}` : '';
     DEF_T = { ...DEF_T0, ...(st.defaults || {}) };
 }
 async function loadSettings() {
@@ -1109,7 +1121,8 @@ function renderLogoPicker() {
 window.pickLogo = (ic) => { SETTINGS.logoIcon = ic; renderLogoPicker(); applySettings(); };
 function fillSettingsForm() {
     document.getElementById('set-site').value = SETTINGS.siteName;
-    document.getElementById('set-coach').value = SETTINGS.coachName || '';
+    document.getElementById('set-coach').value = currentUser.name;
+    document.getElementById('coach-add-card').classList.toggle('hidden', currentUser.id !== '100');
     document.getElementById('set-idle').value = String(SETTINGS.idleDays || 7);
     ['kcal', 'p', 'c', 'f'].forEach(k => document.getElementById('df-' + k).value = SETTINGS.defaults?.[k] ?? '');
     document.getElementById('pw-warning').classList.toggle('hidden', currentUser.pass !== '123');
@@ -1119,8 +1132,14 @@ window.saveSettings = async () => {
     const g = (id) => document.getElementById(id).value;
     const defaults = {};
     ['kcal', 'p', 'c', 'f'].forEach(k => { const v = parseInt(g('df-' + k)); if (v > 0) defaults[k] = v; });
-    const next = { siteName: g('set-site').trim() || 'كوتش برو', coachName: g('set-coach').trim(), logoIcon: SETTINGS.logoIcon, idleDays: parseInt(g('set-idle')) || 7, defaults };
+    const next = { siteName: g('set-site').trim() || 'كوتش برو', logoIcon: SETTINGS.logoIcon, idleDays: parseInt(g('set-idle')) || 7, defaults };
     try {
+        const myName = g('set-coach').trim();
+        if (myName && myName !== currentUser.name) {
+            await setDoc(doc(db, "users", currentUser.id), { name: myName }, { merge: true });
+            currentUser.name = myName;
+            document.getElementById('welcome-user').innerHTML = `<i class="fa-solid fa-user"></i> ${esc(myName)}`;
+        }
         await setDoc(doc(db, "settings", "site"), next);
         SETTINGS = next; applySettings(); renderRoster(); renderIdleAlert();
         showToast("تم حفظ الإعدادات");
@@ -1149,7 +1168,7 @@ function renderIdleAlert() {
 }
 window.copyReminder = async (id) => {
     const u = findT(id); if (!u) return;
-    const msg = `مرحباً ${u.name} 👋\nلاحظت أنك لم تسجّل تمرينك منذ فترة، كيف الأمور؟ جاهز نرجع على البرنامج؟ 💪${SETTINGS.coachName ? '\n— ' + SETTINGS.coachName : ''}`;
+    const msg = `مرحباً ${u.name} 👋\nلاحظت أنك لم تسجّل تمرينك منذ فترة، كيف الأمور؟ جاهز نرجع على البرنامج؟ 💪\n— ${currentUser.name}`;
     try { await navigator.clipboard.writeText(msg); showToast("تم نسخ رسالة التذكير"); } catch (e) { showErr("تعذر النسخ"); }
 };
 
@@ -1344,3 +1363,31 @@ window.deleteEx = async () => {
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !document.querySelector('.modal:not(.hidden)')) window.closeLibrary();
 }, true);
+
+
+// ---- إضافة مدرب جديد (للحساب الرئيسي فقط) ----
+window.addCoach = async () => {
+    const g = (id) => document.getElementById(id).value.trim();
+    const name = g('nc-name'), id = g('nc-id'), pass = g('nc-pass');
+    if (!name || !id || pass.length < 4) return showErr("أدخل الاسم والرقم وكلمة مرور (٤ أحرف على الأقل)");
+    try {
+        if ((await getDoc(doc(db, "users", id))).exists()) return showErr("هذا الرقم مستخدم مسبقاً");
+        await setDoc(doc(db, "users", id), { id, pass, name, role: "coach" });
+        ['nc-name', 'nc-id', 'nc-pass'].forEach(i => document.getElementById(i).value = '');
+        showToast(`تم إنشاء حساب المدرب ${name}`);
+    } catch (e) { showErr("تعذر الإنشاء: " + e.message); }
+};
+
+
+// ---- الثيم: داكن (يطابق الموقع) أو فاتح، يُحفظ لكل جهاز ----
+let justDone = null, justCard = null;
+function applyTheme() {
+    let light = false;
+    try { light = localStorage.getItem('cp_theme') === 'light'; } catch (e) {}
+    document.body.classList.toggle('t-light', light && document.body.classList.contains('trainee-mode'));
+}
+window.toggleTheme = () => {
+    const light = !document.body.classList.contains('t-light');
+    try { localStorage.setItem('cp_theme', light ? 'light' : 'dark'); } catch (e) {}
+    applyTheme();
+};

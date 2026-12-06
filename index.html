@@ -291,6 +291,7 @@
             </div>
             <div class="t-actions">
                 <button class="t-start" id="t-start-btn" onclick="toggleSession()"><i class="fa-solid fa-play"></i> <span>ابدأ التمرين</span></button>
+                <button class="t-theme" onclick="toggleTheme()" title="الوضع الفاتح / الداكن"><i class="fa-solid fa-circle-half-stroke"></i></button>
                 <button class="t-lib" onclick="openLibrary()" title="مكتبة التمارين"><i class="fa-solid fa-book-open"></i></button>
                 <button class="t-logout" onclick="logout()" title="تسجيل الخروج"><i class="fa-solid fa-power-off"></i></button>
             </div>
@@ -517,7 +518,7 @@
                     <div class="card">
                         <h3><i class="fa-solid fa-palette"></i> هوية الموقع</h3>
                         <div class="form-group mt-1"><label>اسم الموقع</label><input type="text" id="set-site" maxlength="30"></div>
-                        <div class="form-group"><label>اسم المدرب (يظهر للمتدربين)</label><input type="text" id="set-coach" maxlength="40" placeholder="مثال: الكابتن علي"></div>
+                        <div class="form-group"><label>اسمي كمدرب (يظهر لمتدربيّ وفي أعلى حسابي)</label><input type="text" id="set-coach" maxlength="40" placeholder="مثال: الكابتن علي"></div>
                         <label class="lbl">شعار الموقع</label>
                         <div class="logo-picker" id="logo-picker"></div>
                     </div>
@@ -539,6 +540,16 @@
                         <div class="form-group"><label>كلمة المرور الجديدة</label><input type="password" id="pw-new" autocomplete="new-password"></div>
                         <div class="form-group"><label>تأكيد كلمة المرور</label><input type="password" id="pw-conf" autocomplete="new-password"></div>
                         <button class="btn-secondary full-width" onclick="changeCoachPass()"><i class="fa-solid fa-key"></i> تغيير كلمة المرور</button>
+                    </div>
+                    <div class="card hidden" id="coach-add-card">
+                        <h3><i class="fa-solid fa-user-tie"></i> إضافة مدرب جديد</h3>
+                        <p class="text-muted mt-half">لكل مدرب حساب ولوحة ومتدربون خاصون به. تظهر هذه البطاقة لصاحب الحساب الرئيسي فقط.</p>
+                        <div class="form-group mt-1"><label>اسم المدرب</label><input type="text" id="nc-name" placeholder="مثال: الكابتن خالد"></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>رقم الدخول</label><input type="text" id="nc-id" placeholder="مثال: 200"></div>
+                            <div class="form-group"><label>كلمة المرور</label><input type="text" id="nc-pass"></div>
+                        </div>
+                        <button class="btn-secondary full-width" onclick="addCoach()"><i class="fa-solid fa-user-plus"></i> إنشاء حساب المدرب</button>
                     </div>
                 </div>
                 <button class="btn-primary btn-lg mt-1" onclick="saveSettings()"><i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات</button>

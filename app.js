@@ -131,6 +131,11 @@ window.submitJoinRequest = async (e) => {
 
 // --- تسجيل الدخول ---
 window.handleLogin = async (event) => {
+    const btn = event.submitter, label = btn?.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = 'جاري الدخول...'; }
+    try { await doLogin(event); } finally { if (btn) { btn.disabled = false; btn.textContent = label; } }
+};
+const doLogin = async (event) => {
     event.preventDefault();
     if (!FIREBASE_READY) return showErr("فايربيس غير مربوط بعد — ضع مفاتيح مشروعك في firebaseConfig داخل app.js");
     const idInput = document.getElementById('sub-id').value.trim();
@@ -143,6 +148,7 @@ window.handleLogin = async (event) => {
             return;
         }
         currentUser = userSnap.data();
+        try { localStorage.setItem('cp_session', JSON.stringify({ id: currentUser.id, pass: currentUser.pass })); } catch (e) {}
         window.closeModal('login-modal');
         setupAppView();
     } catch (err) {
@@ -167,6 +173,7 @@ function setupAppView() {
 }
 
 window.logout = () => {
+    try { localStorage.removeItem('cp_session'); } catch (e) {}
     currentUser = null;
     flushSave();
     clearInterval(sessionClockInterval);
@@ -207,6 +214,9 @@ function flushSave() {
 }
 
 async function initTraineeApp() {
+    try { await loadTraineeApp(); } catch (e) { showErr("تعذر تحميل برنامجك: " + e.message); }
+}
+async function loadTraineeApp() {
     document.getElementById('t-date').textContent = new Date().toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long' });
     const progSnap = await getDoc(doc(db, "programs", currentUser.id));
     currentUserProgram = progSnap.exists() ? (progSnap.data().days || {}) : {};
@@ -278,7 +288,7 @@ function renderProWorkoutCards() {
         const mins = Math.round((ex.restSec / 60) * 10) / 10;
         const prev = previousPerformance[ex.name] ?? 0;
         return `<div class="ex-card ${done ? 'done' : ''}">
-            <div class="ex-top"><span class="ex-num">${i + 1}</span><h3>${esc(ex.name)}</h3></div>
+            <div class="ex-top"><span class="ex-num">${i + 1}</span><h3>${esc(ex.name)}</h3><button class="ex-info" data-n="${esc(ex.name)}" onclick="openExDetail(this.dataset.n)"><i class="fa-solid fa-circle-play"></i> كيف؟</button></div>
             ${ex.notes ? `<div class="ex-note"><i class="fa-solid fa-lightbulb"></i> ${esc(ex.notes)}</div>` : ''}
             <div class="ex-ctrls">
                 <label class="rest-box">راحة <input type="number" min="0" step="0.5" value="${mins}" onchange="setRest(${i}, this.value)"> د</label>
@@ -507,6 +517,9 @@ window.calculate1RM = () => {
 // لوحة تحكم المدرب (إدارة حية عبر السحابة)
 // ========================================================
 async function renderCoachDashboard() {
+    try { await loadCoachDashboard(); } catch (e) { showErr("تعذر تحميل لوحة المدرب: " + e.message); }
+}
+async function loadCoachDashboard() {
     const usersSnap = await getDocs(collection(db, "users"));
     const trainees = [];
     usersSnap.forEach(d => { if (d.data().role === 'trainee') trainees.push(d.data()); });
@@ -1141,3 +1154,193 @@ window.copyReminder = async (id) => {
 };
 
 if (FIREBASE_READY) loadSettings();
+
+
+// ========================================================
+// مكتبة التمارين: طريقة الأداء + صور/فيديو + فلتر وبحث
+// ========================================================
+const HOW = {
+"ضغط بار مستوي":["بار وبنش","متوسط","استلقِ على البنش وثبّت قدميك على الأرض|أنزل البار ببطء إلى منتصف الصدر|ادفعه للأعلى حتى تفرد المرفقين","أبقِ لوحي الكتف مشدودين للخلف والأسفل"],
+"ضغط دمبل مائل للأعلى":["دمبل وبنش مائل","مبتدئ","اضبط البنش على زاوية ٣٠ إلى ٤٥ درجة|أنزل الدمبلين حتى مستوى الصدر العلوي|ادفع للأعلى وقرّب الدمبلين قليلاً","لا تزد زاوية البنش عن ٤٥ حتى لا تتحول الحركة لأكتاف"],
+"تجميع كيبل":["كيبل","مبتدئ","قف بين البكرتين وامسك المقبضين|اضغط بيديك للأمام مع ثني خفيف بالمرفقين|عُد ببطء وأنت تشعر بتمدد الصدر","ثبّت الجذع ولا تتأرجح"],
+"تجميع دمبل":["دمبل وبنش","متوسط","استلقِ والدمبلان فوق الصدر|افتح الذراعين للجانبين بقوس مع ثني بسيط بالمرفق|اجمعهما للأعلى وكأنك تحضن شجرة","لا تنزل أكثر من مستوى الكتفين"],
+"ضغط جهاز":["جهاز","مبتدئ","اضبط المقعد ليكون المقبضان بمستوى منتصف الصدر|ادفع للأمام حتى تفرد الذراعين|ارجع ببطء دون أن ترتطم الأثقال","مناسب للمبتدئين ولجولات الفشل الأخيرة"],
+"متوازي (Dips)":["وزن الجسم","متقدم","اصعد على المتوازي وذراعاك مفرودتان|انزل مع ميل خفيف للأمام حتى زاوية ٩٠ بالمرفقين|ادفع للأعلى","الميل للأمام يركّز على الصدر والوقوف العمودي على الترايسبس"],
+"سحب أمامي واسع":["جهاز سحب","مبتدئ","امسك البار بعرض أوسع من الكتفين|اسحبه إلى أعلى الصدر مع إبعاد المرفقين للأسفل|عُد ببطء حتى يتمدد الظهر","لا تتأرجح وابدأ الحركة بعضلات الظهر"],
+"تجديف بار":["بار","متوسط","انحنِ بالجذع قرابة ٤٥ درجة وظهرك مستقيم|اسحب البار نحو أسفل الصدر|أنزله ببطء","ثبّت أسفل الظهر ولا تدوّر العمود"],
+"تجديف كيبل جالس":["كيبل","مبتدئ","اجلس وصدرك مرفوع وقدماك على الداعم|اسحب المقبض نحو البطن مع ضم لوحي الكتف|عُد ببطء","لا تميل للخلف كثيراً"],
+"سحب ذراع مستقيم":["كيبل","متوسط","قف أمام الكيبل مع ميل خفيف للأمام|اسحب البار للأسفل بذراعين شبه مفرودتين حتى الفخذين|ارجع ببطء","حرّك الكتف فقط ولا تثني المرفق"],
+"رفعة ميتة":["بار","متقدم","قف والبار فوق منتصف القدمين وامسكه|ارفعه بدفع الأرض بالقدمين وظهر مستقيم|افرد الورك والركبتين معاً ثم أنزله بتحكم","الظهر المستقيم أهم من الوزن، ابدأ بوزن خفيف"],
+"عقلة":["وزن الجسم","متقدم","تعلّق بالعقلة بقبضة أوسع من الكتفين|اسحب جسمك حتى يصير الذقن فوق العقلة|انزل ببطء حتى فرد الذراعين","إن كانت صعبة استخدم جهاز المساعدة أو حزاماً مطاطياً"],
+"ضغط أكتاف دمبل":["دمبل","متوسط","اجلس بظهر مسنود والدمبلان عند مستوى الأذنين|ادفع للأعلى حتى يقترب الدمبلان فوق الرأس|انزل ببطء","لا تقوّس أسفل الظهر"],
+"رفرفة جانبي":["دمبل","مبتدئ","قف والدمبلان بجانب الجسم|ارفعهما للجانبين حتى مستوى الكتفين مع ثني خفيف بالمرفق|انزل ببطء","وزن خفيف وحركة نظيفة أفضل من وزن ثقيل بتأرجح"],
+"رفرفة أمامي":["دمبل","مبتدئ","قف والدمبلان أمام الفخذين|ارفع الذراعين للأمام حتى مستوى الكتف|انزل بتحكم","لا تستخدم زخم الجسم"],
+"رفرفة خلفي":["دمبل","مبتدئ","انحنِ للأمام وظهرك مستقيم|ارفع الدمبلين للجانبين بمرفقين مثنيين قليلاً|اضغط لوحي الكتف عند القمة","ممتازة لتحسين وضعية الأكتاف"],
+"ضغط أرنولد":["دمبل","متوسط","ابدأ والدمبلان أمام الوجه وراحتا اليدين نحوك|أثناء الدفع للأعلى أدر الراحتين للأمام|اعكس الحركة عند النزول","الحركة البطيئة تعطي نتيجة أفضل"],
+"سحب للوجه":["كيبل","مبتدئ","ثبّت الحبل على مستوى الوجه|اسحبه نحو الوجه مع إبعاد المرفقين للأعلى والخارج|اضغط الكتفين للخلف ثم عُد","تمرين وقائي لصحة الكتف"],
+"باي بار":["بار","مبتدئ","قف والبار بقبضة سفلية|اثنِ المرفقين وارفع البار للكتفين|انزل ببطء","ثبّت المرفقين بجانب الجسم"],
+"باي دمبل تبادلي":["دمبل","مبتدئ","قف والدمبلان بجانبك|ارفع دمبلاً مع لف الرسغ للأعلى|بدّل الذراعين","لا تؤرجح الكتفين"],
+"باي هامر":["دمبل","مبتدئ","امسك الدمبلين بقبضة محايدة (الإبهام للأعلى)|ارفعهما نحو الكتفين|انزل ببطء","يقوّي عضلة الساعد أيضاً"],
+"باي تركيز":["دمبل","مبتدئ","اجلس وأسند المرفق على داخل الفخذ|ارفع الدمبل نحو الكتف|اعصر العضلة عند القمة","حركة بطيئة وتركيز على العضلة"],
+"ترايسبس حبل":["كيبل","مبتدئ","قف أمام الكيبل والمرفقان ملتصقان بالجسم|ادفع الحبل للأسفل وافتح طرفيه في النهاية|ارجع ببطء","حرّك الساعد فقط"],
+"ترايسبس فرنسي":["بار EZ أو دمبل","متوسط","استلقِ والبار فوق الصدر|اثنِ المرفقين لإنزاله نحو الجبهة|ادفعه للأعلى","حافظ على ثبات المرفقين"],
+"ضغط ضيق":["بار وبنش","متوسط","استلقِ وامسك البار بعرض الكتفين|أنزله لأسفل الصدر مع إبقاء المرفقين قريبين|ادفع للأعلى","لا تضيّق القبضة أكثر من عرض الكتفين لحماية الرسغ"],
+"ترايسبس خلف الرأس كيبل":["كيبل","مبتدئ","أعطِ ظهرك للكيبل وامسك الحبل خلف الرأس|افرد الذراعين للأمام والأعلى|ارجع ببطء","يعمل على الرأس الطويل للعضلة"],
+"سكوات بار":["بار وحامل","متقدم","ضع البار على أعلى الظهر وقدماك بعرض الكتفين|انزل بالورك للخلف والأسفل حتى توازي الفخذان الأرض|ادفع الأرض بقدميك وعُد للوقوف","الركبتان بنفس اتجاه أصابع القدم"],
+"ضغط أرجل":["جهاز","مبتدئ","اجلس وضع قدميك بعرض الكتفين على المنصة|انزل ببطء حتى زاوية ٩٠ تقريباً|ادفع دون قفل الركبتين","لا ترفع الورك عن المقعد"],
+"رومانيان ديدلفت":["بار أو دمبل","متوسط","قف والبار أمام الفخذين|مرّر الورك للخلف وأنزل البار على طول الساقين مع ثني بسيط بالركبة|عُد بدفع الورك للأمام","يجب أن تشعر بتمدد خلف الفخذ"],
+"تمديد أرجل":["جهاز","مبتدئ","اجلس واضبط الوسادة فوق الكاحل|افرد الركبتين حتى النهاية|انزل ببطء","تجنب الأوزان الثقيلة جداً لحماية الركبة"],
+"ثني أرجل":["جهاز","مبتدئ","استلقِ أو اجلس مع الوسادة فوق الكعبين|اثنِ الركبتين وقرّب الكعبين من الأرداف|عُد ببطء","النزول البطيء يضاعف الفائدة"],
+"لانجز":["دمبل أو وزن الجسم","مبتدئ","قف وخذ خطوة واسعة للأمام|انزل حتى تصير الركبتان بزاوية ٩٠|ادفع بالقدم الأمامية للعودة","حافظ على الجذع منتصباً"],
+"سمانة واقف":["جهاز أو دمبل","مبتدئ","قف على حافة والكعبان خارجها|ارتفع على أطراف الأصابع لأعلى ما يمكن|انزل مع تمدد كامل","توقف ثانية عند القمة"],
+"كرنش":["وزن الجسم","مبتدئ","استلقِ واثنِ الركبتين ويداك بجانب الرأس|ارفع الكتفين عن الأرض بتقلص البطن|انزل ببطء","لا تسحب الرقبة بيديك"],
+"رفع أرجل":["وزن الجسم","متوسط","استلقِ وثبّت أسفل الظهر على الأرض|ارفع الساقين مفرودتين حتى ٩٠ درجة|انزل دون لمس الأرض","اثنِ الركبتين إن شعرت بشد في أسفل الظهر"],
+"بلانك":["وزن الجسم","مبتدئ","استند على الساعدين والمرفقان تحت الكتفين|ثبّت جسمك خطاً مستقيماً من الرأس للكعبين|اثبت مع شد البطن","لا تدع الورك يهبط أو يرتفع"],
+"كرنش كيبل":["كيبل","متوسط","اركع أمام الكيبل وامسك الحبل عند الرأس|اثنِ الجذع للأسفل نحو الركبتين بتقلص البطن|عُد ببطء","حرّك العمود الفقري لا الورك"]
+};
+let exStore = {}, exLoaded = false, editingEx = { isNew: true, custom: true };
+const libF = { q: '', group: 'all', equip: 'all', level: 'all' };
+const exId = (n) => n.replace(/\//g, '-');
+const safeUrl = (u) => /^https?:\/\//i.test(u || '') ? u : '';
+const ytId = (u) => (String(u || '').match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/)([\w-]{11})/) || [])[1];
+const equipCat = (e) => { e = e || ''; return e.includes('كيبل') ? 'كيبل' : e.includes('جهاز') ? 'أجهزة' : e.includes('وزن') ? 'وزن الجسم' : e.includes('بار') ? 'بار' : e.includes('دمبل') ? 'دمبل' : 'أخرى'; };
+const groupHue = (g) => (Math.max(0, Object.keys(LIB).indexOf(g)) * 47 + 255) % 360;
+const groupOf = (name) => Object.keys(LIB).find(k => LIB[k].some(e => e[0] === name)) || '';
+
+async function loadExStore() {
+    if (exLoaded) return;
+    try {
+        const sn = await getDocs(collection(db, "exerciseLib"));
+        sn.forEach(d => {
+            const x = d.data(); exStore[x.name] = x;
+            if (x.custom && LIB[x.group] && !LIB_MAP[x.name]) { const e = [x.name, 3, "10-12", 90]; LIB[x.group].push(e); LIB_MAP[x.name] = e; }
+        });
+    } catch (e) {}
+    exLoaded = true;
+}
+function getEx(name, group) {
+    const b = HOW[name] || [], o = exStore[name] || {};
+    return { name, group: o.group || group, equip: o.equip ?? b[0] ?? '', level: o.level ?? b[1] ?? '', steps: o.steps?.length ? o.steps : (b[2] ? b[2].split('|') : []), tip: o.tip ?? b[3] ?? '', img: o.img || '', video: o.video || '', custom: !!o.custom };
+}
+const placeholder = (g) => `<div class="ex-ph" style="--h:${groupHue(g)}"><i class="fa-solid fa-dumbbell"></i></div>`;
+function thumb(x) {
+    const id = ytId(x.video), src = safeUrl(x.img) || (id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : '');
+    return src ? `<img src="${esc(src)}" alt="" loading="lazy">` : placeholder(x.group);
+}
+function mediaHtml(x) {
+    const id = ytId(x.video), v = safeUrl(x.video), im = safeUrl(x.img);
+    if (id) return `<div class="ex-embed"><iframe src="https://www.youtube.com/embed/${id}" allowfullscreen loading="lazy" title="${esc(x.name)}"></iframe></div>`;
+    if (/\.(mp4|webm)(\?|$)/i.test(v)) return `<video class="ex-media" src="${esc(v)}" controls playsinline></video>`;
+    if (im) return `<img class="ex-media" src="${esc(im)}" alt="${esc(x.name)}" loading="lazy">`;
+    return placeholder(x.group);
+}
+
+window.openLibrary = async () => {
+    document.getElementById('lib-page').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    document.getElementById('lib-add').classList.toggle('hidden', currentUser?.role !== 'coach');
+    await loadExStore();
+    const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
+    document.getElementById('lib-g').innerHTML = opt('all', 'كل العضلات') + Object.keys(LIB).map(g => opt(g, g)).join('');
+    document.getElementById('lib-e').innerHTML = opt('all', 'كل المعدات') + ['بار', 'دمبل', 'كيبل', 'أجهزة', 'وزن الجسم', 'أخرى'].map(v => opt(v, v)).join('');
+    document.getElementById('lib-l').innerHTML = opt('all', 'كل المستويات') + ['مبتدئ', 'متوسط', 'متقدم'].map(v => opt(v, v)).join('');
+    document.getElementById('lib-g').value = libF.group; document.getElementById('lib-e').value = libF.equip; document.getElementById('lib-l').value = libF.level;
+    document.getElementById('lib-q').value = libF.q;
+    renderLibraryPage();
+};
+window.closeLibrary = () => { document.getElementById('lib-page').classList.add('hidden'); document.body.style.overflow = ''; };
+window.libSet = (k, v) => { libF[k] = v; if (k === 'group') document.getElementById('lib-g').value = v; renderLibraryPage(); };
+
+function renderLibraryPage() {
+    const all = Object.entries(LIB).flatMap(([g, list]) => list.map(e => getEx(e[0], g)));
+    const q = libF.q.trim().toLowerCase();
+    const list = all.filter(x => (libF.group === 'all' || x.group === libF.group) && (libF.equip === 'all' || equipCat(x.equip) === libF.equip) && (libF.level === 'all' || x.level === libF.level) && (!q || x.name.toLowerCase().includes(q)));
+    const cnt = (g) => all.filter(x => g === 'all' || x.group === g).length;
+    const chip = (g, l) => `<button class="fchip ${libF.group === g ? 'active' : ''}" onclick="libSet('group','${esc(g)}')">${esc(l)} <b>${cnt(g)}</b></button>`;
+    document.getElementById('lib-gchips').innerHTML = chip('all', 'الكل') + Object.keys(LIB).map(g => chip(g, g)).join('');
+    document.getElementById('lib-count').textContent = `${list.length} تمرين`;
+    document.getElementById('lib-grid').innerHTML = list.length ? list.map(x => `<div class="xc" tabindex="0" data-n="${esc(x.name)}" onclick="openExDetail(this.dataset.n)">
+        <div class="xc-thumb">${thumb(x)}</div>
+        <div class="xc-body"><strong>${esc(x.name)}</strong><div class="xc-tags"><span>${esc(x.group)}</span>${x.equip ? `<span>${esc(equipCat(x.equip))}</span>` : ''}${x.level ? `<span>${esc(x.level)}</span>` : ''}${x.video ? '<span class="tv"><i class="fa-solid fa-circle-play"></i></span>' : ''}</div></div></div>`).join('')
+        : '<div class="empty-state" style="grid-column:1/-1"><i class="fa-solid fa-magnifying-glass"></i><p>لا توجد تمارين مطابقة</p></div>';
+}
+
+window.openExDetail = async (name) => {
+    await loadExStore();
+    const x = getEx(name, groupOf(name));
+    const yq = encodeURIComponent(`${name} تمرين طريقة الأداء`);
+    document.getElementById('ex-detail').innerHTML = `${mediaHtml(x)}
+        <h2 class="mt-1">${esc(x.name)}</h2>
+        <div class="xc-tags mt-half">${x.group ? `<span>${esc(x.group)}</span>` : ''}${x.equip ? `<span>${esc(x.equip)}</span>` : ''}${x.level ? `<span>${esc(x.level)}</span>` : ''}</div>
+        ${x.steps.length ? `<h4 class="mt-1">طريقة الأداء</h4><ol class="ex-steps">${x.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p class="text-muted mt-1">لم تُضف طريقة أداء لهذا التمرين بعد.</p>'}
+        ${x.tip ? `<div class="ex-tip"><i class="fa-solid fa-lightbulb"></i> ${esc(x.tip)}</div>` : ''}
+        <div class="ex-actions"><a class="btn-secondary" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${yq}"><i class="fa-brands fa-youtube"></i> شاهد على يوتيوب</a>${currentUser?.role === 'coach' ? `<button class="btn-primary" data-n="${esc(x.name)}" onclick="openExEdit(this.dataset.n)"><i class="fa-solid fa-pen"></i> تعديل</button>` : ''}</div>`;
+    document.getElementById('ex-modal').classList.remove('hidden');
+};
+
+window.openExEdit = async (name) => {
+    await loadExStore();
+    const isNew = !name, g = groupOf(name) || Object.keys(LIB)[0];
+    const x = isNew ? { name: '', group: g, equip: '', level: 'مبتدئ', steps: [], tip: '', img: '', video: '', custom: true } : getEx(name, g);
+    const set = (id, v) => document.getElementById(id).value = v;
+    document.getElementById('ex-e-group').innerHTML = Object.keys(LIB).map(k => `<option>${esc(k)}</option>`).join('');
+    set('ex-e-name', x.name); set('ex-e-group', x.group); set('ex-e-level', x.level || 'مبتدئ'); set('ex-e-equip', x.equip);
+    set('ex-e-steps', x.steps.join('\n')); set('ex-e-tip', x.tip); set('ex-e-img', x.img); set('ex-e-video', x.video);
+    const locked = !isNew && !x.custom;
+    document.getElementById('ex-e-name').disabled = locked;
+    document.getElementById('ex-e-group').disabled = locked;
+    document.getElementById('ex-e-del').classList.toggle('hidden', isNew || !x.custom);
+    editingEx = { isNew, custom: x.custom };
+    window.closeModal('ex-modal');
+    document.getElementById('ex-edit-modal').classList.remove('hidden');
+};
+
+window.saveEx = async (e) => {
+    e.preventDefault();
+    const g = (id) => document.getElementById(id).value.trim();
+    const name = g('ex-e-name'), group = g('ex-e-group');
+    if (!name) return;
+    if (editingEx.isNew && LIB_MAP[name]) return showErr("يوجد تمرين بهذا الاسم");
+    const data = { name, group, equip: g('ex-e-equip'), level: g('ex-e-level'), steps: g('ex-e-steps').split('\n').map(t => t.trim()).filter(Boolean), tip: g('ex-e-tip'), img: safeUrl(g('ex-e-img')), video: safeUrl(g('ex-e-video')), custom: !!editingEx.custom, updatedAt: Date.now() };
+    try {
+        await setDoc(doc(db, "exerciseLib", exId(name)), data);
+        exStore[name] = data;
+        if (data.custom && !LIB_MAP[name]) { const en = [name, 3, "10-12", 90]; LIB[group].push(en); LIB_MAP[name] = en; }
+        window.closeModal('ex-edit-modal');
+        renderLibraryPage();
+        showToast("تم حفظ التمرين");
+    } catch (err) { showErr("تعذر الحفظ: " + err.message); }
+};
+
+window.deleteEx = async () => {
+    const name = document.getElementById('ex-e-name').value.trim();
+    if (!confirm(`حذف التمرين «${name}» من المكتبة؟`)) return;
+    try {
+        await deleteDoc(doc(db, "exerciseLib", exId(name)));
+        const g = exStore[name]?.group;
+        if (g && LIB[g]) LIB[g] = LIB[g].filter(en => en[0] !== name);
+        delete LIB_MAP[name]; delete exStore[name];
+        window.closeModal('ex-edit-modal');
+        renderLibraryPage();
+        showToast("تم حذف التمرين");
+    } catch (err) { showErr("تعذر الحذف: " + err.message); }
+};
+
+
+// ========================================================
+// البقاء مسجلاً بعد تحديث الصفحة + اختصارات
+// ========================================================
+(async () => {
+    if (!FIREBASE_READY) return;
+    try {
+        const sess = JSON.parse(localStorage.getItem('cp_session') || 'null');
+        if (!sess) return;
+        const snap = await getDoc(doc(db, "users", sess.id));
+        if (snap.exists() && snap.data().pass === sess.pass) { currentUser = snap.data(); setupAppView(); }
+        else localStorage.removeItem('cp_session');
+    } catch (e) {}
+})();
+// Esc يغلق مكتبة التمارين (فقط إذا لا توجد نافذة مفتوحة فوقها)
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !document.querySelector('.modal:not(.hidden)')) window.closeLibrary();
+}, true);

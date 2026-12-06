@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#090b0e">
+    <meta name="description" content="منصة تدريب شخصي: برامج تمارين، متابعة تغذية، وإحصائيات تقدم لكل متدرب">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
     <title>كوتش برو | منصة التدريب الشخصي والمتابعة الذكية</title>
     <link rel="stylesheet" href="style.css?v=4">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -289,6 +291,7 @@
             </div>
             <div class="t-actions">
                 <button class="t-start" id="t-start-btn" onclick="toggleSession()"><i class="fa-solid fa-play"></i> <span>ابدأ التمرين</span></button>
+                <button class="t-lib" onclick="openLibrary()" title="مكتبة التمارين"><i class="fa-solid fa-book-open"></i></button>
                 <button class="t-logout" onclick="logout()" title="تسجيل الخروج"><i class="fa-solid fa-power-off"></i></button>
             </div>
         </header>
@@ -397,6 +400,7 @@
                 <button class="tab-btn active" onclick="switchCoachTab('stats', this)"><i class="fa-solid fa-chart-pie"></i> الإحصائيات والسجلات</button>
                 <button class="tab-btn" onclick="switchCoachTab('clients', this)"><i class="fa-solid fa-users"></i> المشتركين والبرامج</button>
                 <button class="tab-btn" onclick="switchCoachTab('requests', this)"><i class="fa-solid fa-bell"></i> طلبات الاشتراك <span id="req-count-badge" class="badge-pill">0</span></button>
+                <button class="tab-btn" onclick="openLibrary()"><i class="fa-solid fa-book-open"></i> مكتبة التمارين</button>
                 <button class="tab-btn" onclick="switchCoachTab('settings', this)"><i class="fa-solid fa-gear"></i> الإعدادات</button>
             </div>
 
@@ -545,6 +549,57 @@
 
     <!-- إشعار منبثق -->
     <div id="toast" class="toast hidden"></div>
+
+    
+    <!-- ==========================================
+         مكتبة التمارين (صفحة مشتركة للمدرب والمتدرب)
+         ========================================== -->
+    <div id="lib-page" class="lib-page hidden">
+        <div class="lib-top">
+            <button class="lib-back" onclick="closeLibrary()"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
+            <h2><i class="fa-solid fa-book-open"></i> مكتبة التمارين</h2>
+            <button id="lib-add" class="btn-primary btn-sm hidden" onclick="openExEdit('')"><i class="fa-solid fa-plus"></i> تمرين جديد</button>
+        </div>
+        <div class="lib-body">
+            <div class="lib-filters">
+                <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="lib-q" placeholder="ابحث باسم التمرين…" oninput="libSet('q', this.value)"></div>
+                <select id="lib-g" onchange="libSet('group', this.value)"></select>
+                <select id="lib-e" onchange="libSet('equip', this.value)"></select>
+                <select id="lib-l" onchange="libSet('level', this.value)"></select>
+            </div>
+            <div class="fchips" id="lib-gchips"></div>
+            <p class="text-muted mb-1" id="lib-count"></p>
+            <div class="ex-grid" id="lib-grid"></div>
+        </div>
+    </div>
+
+    <div id="ex-modal" class="modal hidden">
+        <div class="modal-content ex-modal-content">
+            <span class="close-btn" onclick="closeModal('ex-modal')">&times;</span>
+            <div id="ex-detail"></div>
+        </div>
+    </div>
+
+    <div id="ex-edit-modal" class="modal hidden">
+        <div class="modal-content ex-modal-content">
+            <span class="close-btn" onclick="closeModal('ex-edit-modal')">&times;</span>
+            <h2>بيانات التمرين</h2>
+            <form onsubmit="saveEx(event)">
+                <div class="form-group mt-1"><label>اسم التمرين</label><input type="text" id="ex-e-name" required></div>
+                <div class="form-row">
+                    <div class="form-group"><label>العضلة</label><select id="ex-e-group"></select></div>
+                    <div class="form-group"><label>المستوى</label><select id="ex-e-level"><option>مبتدئ</option><option>متوسط</option><option>متقدم</option></select></div>
+                </div>
+                <div class="form-group"><label>المعدات</label><input type="text" id="ex-e-equip" placeholder="دمبل، بار، كيبل، جهاز، وزن الجسم"></div>
+                <div class="form-group"><label>طريقة الأداء (كل خطوة في سطر)</label><textarea id="ex-e-steps"></textarea></div>
+                <div class="form-group"><label>نصيحة</label><input type="text" id="ex-e-tip"></div>
+                <div class="form-group"><label>رابط صورة أو GIF</label><input type="url" id="ex-e-img" placeholder="https://..."></div>
+                <div class="form-group"><label>رابط فيديو (يوتيوب أو MP4)</label><input type="url" id="ex-e-video" placeholder="https://youtu.be/..."></div>
+                <button type="submit" class="btn-primary full-width">حفظ</button>
+                <button type="button" id="ex-e-del" class="btn-danger full-width mt-half hidden" onclick="deleteEx()"><i class="fa-solid fa-trash"></i> حذف التمرين من المكتبة</button>
+            </form>
+        </div>
+    </div>
 
     <script type="module" src="app.js?v=4"></script>
 </body>

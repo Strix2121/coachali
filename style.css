@@ -562,110 +562,41 @@ body.trainee-mode.t-light .lib-top h2{background:none;color:#1e1b4b}
 @media (max-width:480px){.ex-grid{grid-template-columns:repeat(2,1fr);gap:.8rem}.xc-body strong{font-size:.88rem}.ex-frames{grid-template-columns:1fr}}
 
 /* ==========================================================
-   v6: تحسين صفحة الموبايل — تقصير الطول وترتيب احترافي
+   v6: إصلاحات وترتيب الموبايل فقط (الشكل والحركات كما هي)
    ========================================================== */
 html{scroll-padding-top:84px}
+.trainee-app{min-height:100vh;min-height:100dvh}
+.bottom-nav{bottom:calc(14px + env(safe-area-inset-bottom))}
 @media (hover:none){
   .feature-card:hover,.trans-card:hover,.package-card:hover,.stat-card:hover,.clients-grid .card:hover,.roster-row:hover,.xc:hover{transform:none}
 }
-@media (max-width:640px){
-  /* الشريط العلوي */
-  .navbar{margin-top:8px;top:8px;width:calc(100% - 20px);padding:.4rem .5rem .4rem .8rem}
-  .logo{font-size:1.1rem}.logo i{width:32px;height:32px;font-size:.9rem}
-  .navbar .btn-primary{padding:.5rem .9rem;font-size:.8rem;border-radius:12px}
-
-  /* الواجهة: بدون صورة الهاتف لتقصير الصفحة */
-  .hero{padding:4.6rem 1.1rem 1.8rem;gap:0}
-  .hero-visual{display:none}
-  .badge-tag{font-size:.74rem;padding:.35rem .9rem}
-  .hero h1{font-size:1.85rem;line-height:1.3;margin:.9rem 0 .7rem}
-  .hero p{font-size:.95rem;line-height:1.7;margin-bottom:1.2rem}
-  .hero-buttons{gap:.6rem;flex-wrap:nowrap}
-  .hero-buttons .btn-lg{flex:1;padding:.8rem .5rem;font-size:.9rem;border-radius:14px;white-space:nowrap}
-  .hero-stats{margin-top:1.6rem;border-radius:18px}
-  .h-stat{padding:.8rem .3rem}.h-stat strong{font-size:1.3rem}.h-stat span{font-size:.72rem}
-  .ticker{padding:.6rem 0}.ticker-track{gap:1.6rem}.ticker-track span{font-size:.85rem}
-
-  /* الأقسام */
-  .section{padding:2.4rem 1.1rem}
-  .section-header-center{margin-bottom:1.3rem}
-  .section-title{font-size:1.45rem}
-  .section-header-center p{font-size:.86rem}
-  .kicker{margin-bottom:.4rem;font-size:.72rem;padding:.2rem .8rem}
-  #landing-page .card{border-radius:20px;padding:1.1rem}
-
-  /* المزايا: بطاقات أفقية مدمجة */
-  #land-features,.steps{gap:.7rem}
-  #landing-page .feature-card{display:grid;grid-template-columns:auto 1fr;column-gap:.9rem;align-items:center;padding:1rem}
-  .feature-card .icon-box{width:46px;height:46px;border-radius:14px;margin:0;grid-row:1/3;font-size:1.15rem}
-  .feature-card h3{font-size:1rem;margin:0}
-  .feature-card p{font-size:.84rem;line-height:1.6}
-
-  /* الخطوات: الرقم بجانب النص */
-  #landing-page .step{display:grid;grid-template-columns:auto 1fr;column-gap:1rem;align-items:center;padding:1rem 1.1rem}
-  .step-n{grid-row:1/3;font-size:2rem;margin:0}
-  .step h3{font-size:1rem;margin:0}.step p{font-size:.84rem;line-height:1.6}
-
-  /* قصص النجاح: شريط سحب أفقي */
-  #transformations .features-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:.8rem;margin-inline:-1.1rem;padding:.2rem 1.1rem .6rem;scroll-padding-inline:1.1rem;scrollbar-width:none}
-  #transformations .features-grid::-webkit-scrollbar{display:none}
-  #transformations .trans-card{flex:0 0 80%;scroll-snap-align:start}
-  .trans-card h3{font-size:1.05rem}.trans-card .text-muted{font-size:.82rem}
-
-  /* الحاسبة */
-  .calc-container{padding:.4rem;border-radius:24px;gap:.6rem}
-  .calc-info{padding:.9rem .7rem .3rem}.calc-info h2{font-size:1.3rem}
-  #calculator .form-row{grid-template-columns:1fr 1fr;gap:.6rem}
-  .form-group{margin-bottom:.75rem}
-  .calc-result{padding:1.2rem;border-radius:20px}
-  .res-calories{font-size:2.2rem;margin:.2rem 0}
-  .macro-item{padding:.55rem .3rem}
+@media (max-width:768px){
+  .section{padding:3rem 5%}
+  .section-header-center{margin-bottom:2rem}
   #landing-page input,#landing-page select,.modal input,.modal select,.modal textarea{font-size:16px}
-
-  /* الباقات */
-  .packages-grid{gap:.9rem}
-  .price{font-size:2rem;margin:.2rem 0 .7rem}
-  .package-card ul{margin-bottom:1.1rem}.package-card li{padding:.4rem 0;font-size:.88rem}
-  .popular-badge{top:.8rem;left:.8rem;font-size:.7rem}
-
-  /* الأسئلة الشائعة */
-  .faq{gap:.6rem}
-  .faq-item{padding:0 1rem;border-radius:16px}
-  .faq-item summary{padding:.9rem 0;font-size:.92rem}
-  .faq-item p{font-size:.88rem;padding-bottom:.9rem}
-
-  /* الدعوة للعمل + الفوتر */
-  .cta-banner{margin:0 1.1rem 2rem;padding:2rem 1.2rem;border-radius:26px}
-  .cta-banner p{font-size:.9rem;margin-bottom:1.1rem}
-  .footer{padding:1.6rem 1.1rem 5rem;gap:1rem;flex-direction:column;align-items:center}
-  .footer-links{gap:.5rem 1.1rem;justify-content:center;font-size:.88rem}
-  .footer .copy{padding-top:1rem;font-size:.78rem}
-  .wa-float{width:52px;height:52px;font-size:1.6rem;bottom:16px;inset-inline-start:16px}
-
-  /* النوافذ المنبثقة كـ Bottom Sheet */
-  .modal{align-items:flex-end;padding:0}
-  .modal-content{max-width:none;border-radius:26px 26px 0 0;padding:1.4rem 1.2rem calc(1.4rem + env(safe-area-inset-bottom));max-height:90vh}
-  .modal-content h2{font-size:1.2rem}
-
-  /* لوحة المدرب */
-  .container{margin:1.2rem auto;padding:0 1rem}
-  .coach-tabs{display:flex;flex-wrap:nowrap;width:100%;border-radius:18px;margin-bottom:1.2rem}
-  .tab-btn{flex:none;white-space:nowrap;padding:.55rem .95rem;font-size:.85rem}
-  .stats-grid{grid-template-columns:repeat(3,1fr);gap:.6rem}
-  .stat-card{padding:.8rem .4rem;text-align:center;border-radius:18px}
-  .stat-card h3{font-size:.7rem;line-height:1.4}
-  .stat-icon{width:36px;height:36px;border-radius:12px;font-size:1rem;margin:0 auto .4rem}
-  .stat-number{font-size:1.6rem}
-  .roster-toolbar select{min-width:0;flex:1 1 45%}.search-box{flex:1 1 100%;min-width:0}
+  .coach-tabs{display:flex;flex-wrap:nowrap;width:100%}
+  .tab-btn{flex:none;white-space:nowrap}
+  .stats-grid{grid-template-columns:repeat(3,1fr);gap:.7rem}
+  .stat-card{padding:1rem .5rem;text-align:center}
+  .stat-card h3{font-size:.75rem;line-height:1.4}
+  .stat-icon{width:40px;height:40px;font-size:1.1rem;margin:0 auto .5rem}
+  .stat-number{font-size:1.8rem}
+  .search-box{flex:1 1 100%;min-width:0}
+  .roster-toolbar select{min-width:0;flex:1 1 45%}
   .log-filter{max-width:none;width:100%}
-  .editor-box{padding:1rem;border-radius:22px}
   .add-day-group{width:100%}.add-day-group input{flex:1}
-  .tpl-row .btn-sm{flex:1 1 auto}
   .settings-grid{grid-template-columns:1fr}
-
-  /* تطبيق المتدرب */
-  .t-logo{width:42px;height:42px;font-size:1.15rem}
-  .t-brand h1{font-size:1.1rem}
-  .t-actions .t-start{flex:1}
-  .bottom-nav{bottom:calc(10px + env(safe-area-inset-bottom))}
+}
+@media (max-width:640px){
+  .hero{padding:4.8rem 5% 2.2rem}
+  .hero h1{font-size:2.1rem;margin:1rem 0}
+  .hero p{font-size:1rem;margin-bottom:1.5rem}
+  .hero-buttons{flex-wrap:nowrap;gap:.6rem}
+  .hero-buttons .btn-lg{flex:1;padding:.85rem .5rem;font-size:.92rem;white-space:nowrap}
+  .hero-stats{margin-top:2rem}
+  .hero-visual{min-height:360px;margin-top:0;transform:scale(.88)}
+  .footer{flex-direction:column;align-items:center;padding-bottom:5rem}
+  .footer-links{justify-content:center}
+  .modal-content{padding:1.6rem 1.3rem}
+  .cta-banner{margin-bottom:3rem;padding:2.5rem 1.3rem}
 }

@@ -47,19 +47,19 @@ async function initDefaultDatabase() {
         const coachSnap = await getDoc(doc(db, "users", "100"));
         if (!coachSnap.exists()) {
             await setDoc(doc(db, "users", "100"), { id: "100", pass: "123", name: "الكابتن عبد الله", role: "coach" });
-            await setDoc(doc(db, "users", "101"), { id: "101", pass: "123", name: "أحمد محمد", role: "trainee", goal: "تضخيم عضلي صافي", compliance: "٩٥٪" });
+            await setDoc(doc(db, "users", "101"), { id: "101", pass: "123", name: "أحمد محمد", role: "trainee", goal: "تضخيم عضلي صافي", compliance: "95%" });
 
             await setDoc(doc(db, "programs", "101"), {
                 days: {
-                    "اليوم ١: دفع (صدر وأكتاف)": [
-                        { name: "بنش برس مستوي بالبار", sets: 4, reps: "٨ - ١٠", restSec: 120, notes: "تحكم بالنزول لمدة ٣ ثواني" },
-                        { name: "تجميع دمبل عالي", sets: 3, reps: "١٠ - ١٢", restSec: 90, notes: "مدى حركي كامل وعصر في الأعلى" },
-                        { name: "رفرفة جانبي بالدمبل", sets: 4, reps: "١٢ - ١٥", restSec: 60, notes: "بدون مرجحة الجسم" },
-                        { name: "ترايسبس دفع بالحبل", sets: 3, reps: "١٢", restSec: 60, notes: "تثبيت المرفقين بجانب الجسم" }
+                    "اليوم 1: دفع (صدر وأكتاف)": [
+                        { name: "بنش برس مستوي بالبار", sets: 4, reps: "8 - 10", restSec: 120, notes: "تحكم بالنزول لمدة 3 ثواني" },
+                        { name: "تجميع دمبل عالي", sets: 3, reps: "10 - 12", restSec: 90, notes: "مدى حركي كامل وعصر في الأعلى" },
+                        { name: "رفرفة جانبي بالدمبل", sets: 4, reps: "12 - 15", restSec: 60, notes: "بدون مرجحة الجسم" },
+                        { name: "ترايسبس دفع بالحبل", sets: 3, reps: "12", restSec: 60, notes: "تثبيت المرفقين بجانب الجسم" }
                     ],
-                    "اليوم ٢: سحب (ظهر وبايسبس)": [
-                        { name: "سحب عالي أمامي واسع", sets: 4, reps: "١٠ - ١٢", restSec: 90, notes: "اسحب بالمرفقين للأسفل" },
-                        { name: "تجديف بالبار المنحني", sets: 4, reps: "٨ - ١٠", restSec: 120, notes: "حافظ على استقامة الظهر" }
+                    "اليوم 2: سحب (ظهر وبايسبس)": [
+                        { name: "سحب عالي أمامي واسع", sets: 4, reps: "10 - 12", restSec: 90, notes: "اسحب بالمرفقين للأسفل" },
+                        { name: "تجديف بالبار المنحني", sets: 4, reps: "8 - 10", restSec: 120, notes: "حافظ على استقامة الظهر" }
                     ]
                 }
             });
@@ -81,36 +81,38 @@ function showToast(message, type = 'ok') {
 const showErr = (m) => showToast(m, 'error');
 
 // --- التحكم بالنوافذ ---
-window.openLoginModal = () => document.getElementById('login-modal').classList.remove('hidden');
-window.openAddClientModal = () => document.getElementById('add-client-modal').classList.remove('hidden');
+window.openLoginModal = () => openModal('login-modal');
+window.openAddClientModal = () => {
+    const f = document.querySelector('#add-client-modal form'); f.reset(); vClear(f);
+    document.getElementById('new-client-pass').value = genPass();
+    openModal('add-client-modal');
+};
 window.closeModal = (modalId) => document.getElementById(modalId).classList.add('hidden');
 window.openJoinModal = (pkg) => {
     document.getElementById('selected-package-title').textContent = `الباقة المختارة: ${pkg}`;
-    document.getElementById('join-modal').classList.remove('hidden');
+    openModal('join-modal');
 };
 
 // --- حاسبة السعرات في الصفحة الرئيسية ---
-window.calculateCalories = (e) => {
-    e.preventDefault();
-    const weight = parseFloat(document.getElementById('calc-weight').value);
-    const height = parseFloat(document.getElementById('calc-height').value);
-    const age = parseFloat(document.getElementById('calc-age').value);
-    const goal = document.getElementById('calc-goal').value;
-
-    let tdee = Math.round(((10 * weight) + (6.25 * height) - (5 * age) + 5) * 1.55);
-    if (goal === 'cut') tdee -= 450;
-    if (goal === 'bulk') tdee += 350;
-
-    const protein = Math.round(weight * 2);
-    const fat = Math.round((tdee * 0.25) / 9);
-    const carbs = Math.round((tdee - (protein * 4) - (fat * 9)) / 4);
-
-    document.getElementById('res-cal').textContent = tdee;
-    document.getElementById('res-pro').textContent = `${protein} غ`;
-    document.getElementById('res-carb').textContent = `${carbs} غ`;
-    document.getElementById('res-fat').textContent = `${fat} غ`;
-    const rc = document.querySelector('.res-calories');
-    rc.classList.remove('bump'); void rc.offsetWidth; rc.classList.add('bump');
+window.calculateCalories = (e) => { e.preventDefault(); calcCalories(true); };
+window.calcCalories = (explicit) => {
+    const val = (id, lo, hi) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) && v >= lo && v <= hi ? v : NaN; };
+    const w = val('calc-weight', 30, 300), ht = val('calc-height', 120, 230), age = val('calc-age', 12, 90);
+    const set = (c, p, cb, f) => { document.getElementById('res-cal').textContent = c; document.getElementById('res-pro').textContent = p; document.getElementById('res-carb').textContent = cb; document.getElementById('res-fat').textContent = f; };
+    const hint = document.getElementById('calc-hint');
+    const touched = ['calc-weight', 'calc-height', 'calc-age'].some(id => document.getElementById(id).value !== '');
+    const bad = [isNaN(w) && 'الوزن (30–300 كغ)', isNaN(ht) && 'الطول (120–230 سم)', isNaN(age) && 'العمر (12–90 سنة)'].filter(Boolean);
+    if (bad.length) { set('—', '—', '—', '—'); hint.textContent = (explicit || touched) ? `أدخل قيماً صحيحة: ${bad.join('، ')}` : ''; return; }
+    hint.textContent = '';
+    const female = document.getElementById('calc-gender').value === 'female', goal = document.getElementById('calc-goal').value;
+    const bmr = 10 * w + 6.25 * ht - 5 * age + (female ? -161 : 5);
+    let kcal = bmr * 1.55;
+    if (goal === 'cut') kcal -= 450;
+    if (goal === 'bulk') kcal += 350;
+    kcal = Math.round(Math.max(kcal, female ? 1200 : 1500));
+    const protein = Math.round(w * 2), fat = Math.round(kcal * 0.25 / 9), carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+    set(kcal, `${protein} غ`, `${carbs} غ`, `${fat} غ`);
+    const rc = document.querySelector('.res-calories'); rc.classList.remove('bump'); void rc.offsetWidth; rc.classList.add('bump');
 };
 
 window.submitJoinRequest = async (e) => {
@@ -119,6 +121,10 @@ window.submitJoinRequest = async (e) => {
     const name = document.getElementById('req-name').value.trim();
     const phone = document.getElementById('req-phone').value.trim();
     const goal = document.getElementById('req-goal').value.trim();
+    vClear(e.target);
+    if (name.length < 2) return vErr('req-name', 'أدخل اسمك (حرفان على الأقل)');
+    if (!/^\+?[0-9][0-9\s-]{7,15}$/.test(phone)) return vErr('req-phone', 'أدخل رقم هاتف صحيحاً (من 8 إلى 16 رقماً)');
+    if (!goal) return vErr('req-goal', 'أدخل هدفك التدريبي');
 
     if (!FIREBASE_READY) return showErr("فايربيس غير مربوط بعد — ضع مفاتيح مشروعك في firebaseConfig");
     try {
@@ -138,6 +144,9 @@ window.handleLogin = async (event) => {
 const doLogin = async (event) => {
     event.preventDefault();
     if (!FIREBASE_READY) return showErr("فايربيس غير مربوط بعد — ضع مفاتيح مشروعك في firebaseConfig داخل app.js");
+    vClear(event.target);
+    if (!document.getElementById('sub-id').value.trim()) return vErr('sub-id', 'أدخل رقم الاشتراك');
+    if (!document.getElementById('sub-pass').value) return vErr('sub-pass', 'أدخل كلمة المرور');
     const idInput = document.getElementById('sub-id').value.trim();
     const passInput = document.getElementById('sub-pass').value.trim();
 
@@ -157,9 +166,7 @@ const doLogin = async (event) => {
 };
 
 function setupAppView() {
-    document.getElementById('landing-page').classList.add('hidden');
-    document.getElementById('public-nav').classList.add('hidden');
-    document.getElementById('app-nav').classList.remove('hidden');
+    setView(currentUser.role === 'trainee' ? 'trainee' : 'coach');
     document.getElementById('welcome-user').innerHTML = `<i class="fa-solid fa-user"></i> ${esc(currentUser.name)}`;
     document.body.classList.toggle('trainee-mode', currentUser.role === 'trainee');
     applyTheme();
@@ -171,6 +178,7 @@ function setupAppView() {
         document.getElementById('coach-dashboard').classList.remove('hidden');
         renderCoachDashboard();
     }
+    if (currentUser.pass === '123') openModal('force-pass-modal');
 }
 
 window.logout = () => {
@@ -182,11 +190,7 @@ window.logout = () => {
     document.body.classList.remove('trainee-mode');
     applyTheme();
     window.stopTimer();
-    document.getElementById('trainee-dashboard').classList.add('hidden');
-    document.getElementById('coach-dashboard').classList.add('hidden');
-    document.getElementById('app-nav').classList.add('hidden');
-    document.getElementById('landing-page').classList.remove('hidden');
-    document.getElementById('public-nav').classList.remove('hidden');
+    setView('landing');
 };
 
 // ========================================================
@@ -223,7 +227,7 @@ async function loadTraineeApp() {
         const cs = await getDoc(doc(db, "users", currentUser.coachId || '100'));
         document.getElementById('t-coach').textContent = cs.exists() ? `مدربك: ${cs.data().name}` : '';
     } catch (e) {}
-    document.getElementById('t-date').textContent = new Date().toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long' });
+    document.getElementById('t-date').textContent = new Date().toLocaleDateString('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
     const progSnap = await getDoc(doc(db, "programs", currentUser.id));
     currentUserProgram = progSnap.exists() ? (progSnap.data().days || {}) : {};
     previousPerformance = progSnap.exists() ? (progSnap.data().lastWeights || {}) : {};
@@ -283,6 +287,7 @@ function loadDayExercisesState() {
     bx.classList.add('enter');
     setTimeout(() => bx.classList.remove('enter'), 900);
     renderProWorkoutCards();
+    loadExStore().then(() => ensureExImages(activeExercisesState.map(e => e.name))).then(ch => { if (ch) renderProWorkoutCards(); });
 }
 
 function renderProWorkoutCards() {
@@ -297,7 +302,7 @@ function renderProWorkoutCards() {
         const mins = Math.round((ex.restSec / 60) * 10) / 10;
         const prev = previousPerformance[ex.name] ?? 0;
         return `<div class="ex-card ${done ? 'done' : ''} ${justCard === i ? 'pulse' : ''}" style="--i:${i}">
-            <div class="ex-top"><span class="ex-num">${i + 1}</span><h3>${esc(ex.name)}</h3><button class="ex-info" data-n="${esc(ex.name)}" onclick="openExDetail(this.dataset.n)"><i class="fa-solid fa-circle-play"></i> كيف؟</button></div>
+            <div class="ex-top"><span class="ex-num">${i + 1}</span>${exThumb(ex.name)}<h3>${esc(ex.name)}</h3><button class="ex-info" data-n="${esc(ex.name)}" onclick="openExDetail(this.dataset.n)"><i class="fa-solid fa-circle-play"></i> كيف؟</button></div>
             ${ex.notes ? `<div class="ex-note"><i class="fa-solid fa-lightbulb"></i> ${esc(ex.notes)}</div>` : ''}
             <div class="ex-ctrls">
                 <label class="rest-box">راحة <input type="number" min="0" step="0.5" value="${mins}" onchange="setRest(${i}, this.value)"> د</label>
@@ -438,12 +443,12 @@ window.finishWorkout = async () => {
     const note = document.getElementById('trainee-session-note').value.trim() || "لا توجد ملاحظات";
 
     try {
-        // ١. حفظ التقرير في سجل التمارين للمدرب والمتدرب
+        // 1. حفظ التقرير في سجل التمارين للمدرب والمتدرب
         await addDoc(collection(db, "workoutLogs"), {
             traineeId: currentUser.id,
             traineeName: currentUser.name,
             day: currentTraineeDay,
-            date: new Date().toLocaleDateString('ar-EG', { weekday: 'long', month: 'short', day: 'numeric' }),
+            date: new Date().toLocaleDateString('ar-u-nu-latn', { weekday: 'long', month: 'short', day: 'numeric' }),
             timestamp: Date.now(),
             volume: totalVolume,
             setsDone: completedSets,
@@ -451,7 +456,7 @@ window.finishWorkout = async () => {
             details: summaryArr.join(' • ')
         });
 
-        // ٢. تحديث الأوزان السابقة للمقارنة في المرة القادمة
+        // 2. تحديث الأوزان السابقة للمقارنة في المرة القادمة
         await setDoc(doc(db, "programs", currentUser.id), {
             days: currentUserProgram,
             lastWeights: updatedLastWeights
@@ -500,36 +505,32 @@ async function loadTraineeHistory() {
                 <strong>${esc(l.day)}</strong>
                 <span class="text-muted">${esc(l.date)}</span>
             </div>
-            <p class="mt-half" style="color:var(--primary); font-weight:700;">الحجم المرفوع: ${l.volume?.toLocaleString() || 0} كغ (${l.setsDone} جولات)</p>
+            <p class="mt-half" style="color:var(--primary); font-weight:700;">الحجم المرفوع: ${l.volume?.toLocaleString('en-US') || 0} كغ (${l.setsDone} جولات)</p>
             <p class="text-muted mt-half">${esc(l.details)}</p>
         </div>
     `).join('');
 }
 
 window.calculate1RM = () => {
-    const w = parseFloat(document.getElementById('rm-weight').value);
-    const r = parseFloat(document.getElementById('rm-reps').value);
-    if (!w || !r || r < 1) {
-        document.getElementById('rm-output').textContent = "0 كغ";
-        document.getElementById('rm-percentages').innerHTML = "";
+    const wEl = document.getElementById('rm-weight'), rEl = document.getElementById('rm-reps');
+    const w = parseFloat(wEl.value), r = parseFloat(rEl.value);
+    const out = document.getElementById('rm-output'), pc = document.getElementById('rm-percentages');
+    if (!(w > 0 && w <= 1000) || !Number.isInteger(r) || r < 1 || r > 30) {
+        out.textContent = '—';
+        pc.innerHTML = (wEl.value !== '' || rEl.value !== '') ? '<p class="text-muted">أدخل وزناً أكبر من صفر وتكراراً صحيحاً بين 1 و30</p>' : '';
         return;
     }
-    const oneRM = Math.round(w * (1 + r / 30));
-    document.getElementById('rm-output').textContent = `${oneRM} كغ`;
-
-    const pcts = [90, 80, 70];
-    document.getElementById('rm-percentages').innerHTML = pcts.map(p => `
-        <div class="rm-pct-card">
-            <span class="text-muted">${p}٪</span><br>
-            <strong>${Math.round(oneRM * (p / 100))} كغ</strong>
-        </div>
-    `).join('');
+    const oneRM = r === 1 ? w : Math.round(w * (1 + r / 30) * 10) / 10;
+    out.textContent = `${oneRM} كغ`;
+    pc.innerHTML = [95, 90, 85, 80, 75, 70].map(p => `<div class="rm-pct-card"><span class="text-muted">${p}%</span><br><strong>${Math.round(oneRM * p / 100)} كغ</strong></div>`).join('')
+        + (r > 12 ? '<p class="text-muted" style="grid-column:1/-1">الدقة أقل عند أكثر من 12 تكراراً</p>' : '');
 };
 
 // ========================================================
 // لوحة تحكم المدرب (إدارة حية عبر السحابة)
 // ========================================================
 async function renderCoachDashboard() {
+    document.getElementById('admin-tab-btn').classList.toggle('hidden', !isAdmin());
     try { await loadCoachDashboard(); } catch (e) { showErr("تعذر تحميل لوحة المدرب: " + e.message); }
 }
 async function loadCoachDashboard() {
@@ -553,7 +554,7 @@ async function loadCoachDashboard() {
     document.getElementById('stat-compliance').textContent = (() => {
         const wk = Date.now() - 7 * 864e5;
         const active = new Set(logs.filter(l => l.timestamp > wk).map(l => l.traineeId));
-        return trainees.length ? Math.round(active.size / trainees.length * 100) + "٪" : "٠٪";
+        return trainees.length ? Math.round(active.size / trainees.length * 100) + "%" : "0%";
     })();
     document.getElementById('stat-total-logs').textContent = logs.length;
     document.getElementById('req-count-badge').textContent = requests.length;
@@ -584,6 +585,7 @@ window.switchCoachTab = (tabName, btn) => {
     document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
     document.getElementById(`coach-${tabName}-tab`).classList.remove('hidden');
     if (tabName === 'settings') fillSettingsForm();
+    if (tabName === 'admin') renderAdmin();
 };
 
 window.handleAddClient = async (e) => {
@@ -592,12 +594,17 @@ window.handleAddClient = async (e) => {
     const id = document.getElementById('new-client-id').value.trim();
     const pass = document.getElementById('new-client-pass').value.trim();
     const goal = document.getElementById('new-client-goal').value.trim();
+    vClear(e.target);
+    if (name.length < 2) return vErr('new-client-name', 'أدخل اسم المتدرب (حرفان على الأقل)');
+    if (!/^[A-Za-z0-9_-]{2,12}$/.test(id)) return vErr('new-client-id', 'رقم الاشتراك: من 2 إلى 12 حرفاً أو رقماً بدون مسافات');
+    if (pass.length < 4 || pass === '123') return vErr('new-client-pass', 'اختر كلمة مرور من 4 أحرف على الأقل وغير شائعة');
+    if (!goal) return vErr('new-client-goal', 'أدخل الهدف التدريبي');
 
     const checkSnap = await getDoc(doc(db, "users", id));
     if (checkSnap.exists()) return showErr("رقم الاشتراك مستخدم مسبقاً!");
 
-    await setDoc(doc(db, "users", id), { id, pass, name, role: "trainee", coachId: currentUser.id, goal, gender: document.getElementById('new-client-gender').value, compliance: "١٠٠٪" });
-    await setDoc(doc(db, "programs", id), { days: { "اليوم ١: تدريب عام": [] }, lastWeights: {} });
+    await setDoc(doc(db, "users", id), { id, pass, name, role: "trainee", coachId: currentUser.id, goal, gender: document.getElementById('new-client-gender').value, compliance: "100%" });
+    await setDoc(doc(db, "programs", id), { days: { "اليوم 1: تدريب عام": [] }, lastWeights: {} });
 
     window.closeModal('add-client-modal');
     e.target.reset();
@@ -613,11 +620,13 @@ window.approveRequest = async (rid) => {
         let newId;
         do { newId = String(Math.floor(102 + Math.random() * 890)); }
         while ((await getDoc(doc(db, "users", newId))).exists());
-        await setDoc(doc(db, "users", newId), { id: newId, pass: "123", name, role: "trainee", coachId: currentUser.id, goal, gender: gender || "", compliance: "جديد" });
-        await setDoc(doc(db, "programs", newId), { days: { "اليوم ١: تدريب تأسيسي": [] }, lastWeights: {} });
+        const pw = genPass();
+        await setDoc(doc(db, "users", newId), { id: newId, pass: pw, name, role: "trainee", coachId: currentUser.id, goal, gender: gender || "", compliance: "جديد" });
+        await setDoc(doc(db, "programs", newId), { days: { "اليوم 1: تدريب تأسيسي": [] }, lastWeights: {} });
         await deleteDoc(doc(db, "joinRequests", rid));
         renderCoachDashboard();
-        showToast(`تم تفعيل حساب ${name} برقم ${newId} والرمز 123`);
+        try { navigator.clipboard.writeText(`رقم الاشتراك: ${newId}\nكلمة المرور: ${pw}`); } catch (e2) {}
+        showToast(`تم تفعيل ${name} — الرقم ${newId} وكلمة المرور ${pw} (نُسخت للحافظة)`);
     } catch (err) { showErr("تعذر التفعيل: " + err.message); }
 };
 
@@ -627,7 +636,7 @@ window.openProgramEditor = async (clientId, clientName) => {
     document.getElementById('editing-client-name').textContent = `الجدول التدريبي: ${clientName}`;
 
     const progSnap = await getDoc(doc(db, "programs", clientId));
-    selectedClientProgram = progSnap.exists() ? (progSnap.data().days || { "اليوم ١": [] }) : { "اليوم ١": [] };
+    selectedClientProgram = progSnap.exists() ? (progSnap.data().days || { "اليوم 1": [] }) : { "اليوم 1": [] };
 
     const days = Object.keys(selectedClientProgram);
     selectedEditorDay = days[0];
@@ -723,8 +732,8 @@ async function syncProgramToCloud() {
 // ========================================================
 // تفاعلات الواجهة (حركة، توهج، إغلاق النوافذ)
 // ========================================================
-document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden')); });
-document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.add('hidden'); }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal:not(.no-dismiss)').forEach(m => m.classList.add('hidden')); });
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && !m.classList.contains('no-dismiss')) m.classList.add('hidden'); }));
 window.addEventListener('scroll', () => document.getElementById('main-navbar').classList.toggle('scrolled', window.scrollY > 10), { passive: true });
 document.addEventListener('pointermove', e => {
     const c = e.target.closest?.('.card, .stat-card');
@@ -880,9 +889,9 @@ function updateDaySummary() {
     ex.forEach(e => e.setsData.forEach(s => { total++; if (s.completed) { done++; vol += num(s.weight) * (num(s.reps) || 10); } }));
     const mins = Math.round(ex.reduce((a, e) => a + e.setsData.length * (45 + (e.restSec || 90)), 0) / 60);
     const pct = total ? Math.round(done / total * 100) : 0;
-    el.innerHTML = `<div class="ds-top"><strong>${done}/${total} جولة</strong><span>${pct}٪</span></div>
+    el.innerHTML = `<div class="ds-top"><strong>${done}/${total} جولة</strong><span>${pct}%</span></div>
         <div class="mbar-bg"><i class="m-t" style="width:${pct}%"></i></div>
-        <div class="ds-chips"><span><i class="fa-solid fa-weight-hanging"></i> ${Math.round(vol).toLocaleString()} كغ</span><span><i class="fa-regular fa-clock"></i> ~${mins} د</span><span><i class="fa-solid fa-dumbbell"></i> ${ex.length} تمارين</span></div>`;
+        <div class="ds-chips"><span><i class="fa-solid fa-weight-hanging"></i> ${Math.round(vol).toLocaleString('en-US')} كغ</span><span><i class="fa-regular fa-clock"></i> ~${mins} د</span><span><i class="fa-solid fa-dumbbell"></i> ${ex.length} تمارين</span></div>`;
 }
 
 // ---- السعرات ----
@@ -913,8 +922,11 @@ async function saveMeals() {
     } catch (e) { showErr("تعذر الحفظ: " + e.message); }
 }
 window.addMeal = async (e) => {
-    e.preventDefault();
+    e.preventDefault(); vClear(e.target);
     const g = (id) => document.getElementById(id).value;
+    if (!g('meal-name').trim()) return vErr('meal-name', 'أدخل اسم الوجبة');
+    if (!(num(g('meal-kcal')) > 0)) return vErr('meal-kcal', 'أدخل سعرات أكبر من صفر');
+    for (const k of ['p', 'c', 'f']) if (num(g('meal-' + k)) < 0) return vErr('meal-' + k, 'القيمة لا يمكن أن تكون سالبة');
     meals.push({ name: g('meal-name').trim(), kcal: num(g('meal-kcal')), p: num(g('meal-p')), c: num(g('meal-c')), f: num(g('meal-f')) });
     e.target.reset(); renderNutrition(); await saveMeals();
 };
@@ -928,7 +940,7 @@ window.removeMeal = async (i) => { meals.splice(i, 1); renderNutrition(); await 
 // ---- إحصائيات المتدرب ----
 function barsHtml(vals, labels, goal) {
     const max = Math.max(...vals, goal || 0, 1);
-    return `<div class="bars">${vals.map((v, i) => `<div class="bar-col"><div class="bar-val">${v ? Math.round(v).toLocaleString() : ''}</div><div class="bar-wrap"><div class="bar ${goal && v > goal ? 'over' : ''}" style="height:${Math.max(3, v / max * 100)}%"></div></div><span>${labels[i]}</span></div>`).join('')}</div>`;
+    return `<div class="bars">${vals.map((v, i) => `<div class="bar-col"><div class="bar-val">${v ? Math.round(v).toLocaleString('en-US') : ''}</div><div class="bar-wrap"><div class="bar ${goal && v > goal ? 'over' : ''}" style="height:${Math.max(3, v / max * 100)}%"></div></div><span>${labels[i]}</span></div>`).join('')}</div>`;
 }
 async function loadTraineeStats() {
     const box = document.getElementById('trainee-stats-body');
@@ -947,9 +959,9 @@ async function loadTraineeStats() {
     const t = getTargets(currentUser), last8 = logs.slice(-8);
     const tile = (v, l) => `<div class="tile"><strong>${v}</strong><span>${l}</span></div>`;
     const top = Object.entries(previousPerformance).sort((a, b) => b[1] - a[1]).slice(0, 6);
-    box.innerHTML = `<div class="tiles">${tile(l7.length, 'جلسات هذا الأسبوع')}${tile(l7.reduce((a, l) => a + (l.volume || 0), 0).toLocaleString(), 'حجم الأسبوع (كغ)')}${tile(logs.length, 'إجمالي الجلسات')}${tile(Math.round(best).toLocaleString(), 'أفضل جلسة (كغ)')}</div>
-        <div class="card"><h3>حجم آخر الجلسات (كغ)</h3>${last8.length ? barsHtml(last8.map(l => l.volume || 0), last8.map(l => new Date(l.timestamp).toLocaleDateString('ar', { day: 'numeric', month: 'numeric' }))) : '<p class="text-muted mt-half">لا توجد جلسات بعد.</p>'}</div>
-        <div class="card mt-1"><h3>السعرات آخر ٧ أيام</h3><p class="text-muted">الهدف ${t.kcal} · المتوسط ${avg || '—'} <span class="text-muted">(الأحمر = فوق الهدف)</span></p>${barsHtml(kc, days.map(d => d.toLocaleDateString('ar', { weekday: 'short' })), t.kcal)}</div>
+    box.innerHTML = `<div class="tiles">${tile(l7.length, 'جلسات هذا الأسبوع')}${tile(l7.reduce((a, l) => a + (l.volume || 0), 0).toLocaleString('en-US'), 'حجم الأسبوع (كغ)')}${tile(logs.length, 'إجمالي الجلسات')}${tile(Math.round(best).toLocaleString('en-US'), 'أفضل جلسة (كغ)')}</div>
+        <div class="card"><h3>حجم آخر الجلسات (كغ)</h3>${last8.length ? barsHtml(last8.map(l => l.volume || 0), last8.map(l => new Date(l.timestamp).toLocaleDateString('ar-u-nu-latn', { day: 'numeric', month: 'numeric' }))) : '<p class="text-muted mt-half">لا توجد جلسات بعد.</p>'}</div>
+        <div class="card mt-1"><h3>السعرات آخر 7 أيام</h3><p class="text-muted">الهدف ${t.kcal} · المتوسط ${avg || '—'} <span class="text-muted">(الأحمر = فوق الهدف)</span></p>${barsHtml(kc, days.map(d => d.toLocaleDateString('ar-u-nu-latn', { weekday: 'short' })), t.kcal)}</div>
         <div class="card mt-1"><h3>أفضل أوزانك المسجلة</h3>${top.length ? top.map(([n, w]) => `<div class="meal-row"><strong>${esc(n)}</strong><span class="tag-success">${w} كغ</span></div>`).join('') : '<p class="text-muted mt-half">ستظهر بعد إنهاء أول جلسة.</p>'}</div>`;
 }
 
@@ -964,7 +976,7 @@ async function renderCoachProgress(trainees, logs) {
         const avg = n7.length ? Math.round(n7.reduce((a, n) => a + n.kcal, 0) / n7.length) : 0;
         const t = getTargets(u);
         return `<div class="card"><div class="prog-top"><h3>${esc(u.name)}</h3><span class="tag-success">${l7.length} جلسات / أسبوع</span></div>
-            <div class="prog-grid"><div><strong>${vol7.toLocaleString()}</strong><span>حجم الأسبوع (كغ)</span></div><div><strong>${avg || '—'}</strong><span>متوسط السعرات / ${t.kcal}</span></div><div><strong>${ls.length}</strong><span>إجمالي الجلسات</span></div></div>
+            <div class="prog-grid"><div><strong>${vol7.toLocaleString('en-US')}</strong><span>حجم الأسبوع (كغ)</span></div><div><strong>${avg || '—'}</strong><span>متوسط السعرات / ${t.kcal}</span></div><div><strong>${ls.length}</strong><span>إجمالي الجلسات</span></div></div>
             <div class="mbar-bg mt-1"><i class="m-p" style="width:${Math.min(100, avg / t.kcal * 100)}%"></i></div>
             <p class="text-muted mt-half">${ls[0] ? 'آخر جلسة: ' + esc(ls[0].date) : 'لا توجد جلسات بعد'}</p></div>`;
     }).join('') : '<p class="text-muted">لا يوجد مشتركون بعد.</p>';
@@ -1088,7 +1100,7 @@ window.renderLogs = () => {
                     <strong><i class="fa-solid fa-user"></i> ${esc(log.traineeName)} — ${esc(log.day)}</strong>
                     <span class="text-muted">${esc(log.date)}</span>
                 </div>
-                <p class="mt-half">الحجم: <strong>${log.volume?.toLocaleString() || 0} كغ</strong> | ${esc(log.details)}</p>
+                <p class="mt-half">الحجم: <strong>${log.volume?.toLocaleString('en-US') || 0} كغ</strong> | ${esc(log.details)}</p>
                 ${log.note ? `<p class="text-muted">ملاحظة المتدرب: <em>${esc(log.note)}</em></p>` : ''}
             </div>`).join('');
 };
@@ -1148,7 +1160,7 @@ window.saveSettings = async () => {
 window.changeCoachPass = async () => {
     const g = (id) => document.getElementById(id).value;
     if (g('pw-cur') !== currentUser.pass) return showErr("كلمة المرور الحالية غير صحيحة");
-    if (g('pw-new').length < 4) return showErr("كلمة المرور الجديدة قصيرة (٤ أحرف على الأقل)");
+    { const bad = passRuleErr(g('pw-new'), currentUser.role); if (bad) return showErr(bad); }
     if (g('pw-new') !== g('pw-conf')) return showErr("تأكيد كلمة المرور غير مطابق");
     try {
         await setDoc(doc(db, "users", currentUser.id), { pass: g('pw-new') }, { merge: true });
@@ -1180,13 +1192,13 @@ if (FIREBASE_READY) loadSettings();
 // ========================================================
 const HOW = {
 "ضغط بار مستوي":["بار وبنش","متوسط","استلقِ على البنش وثبّت قدميك على الأرض|أنزل البار ببطء إلى منتصف الصدر|ادفعه للأعلى حتى تفرد المرفقين","أبقِ لوحي الكتف مشدودين للخلف والأسفل"],
-"ضغط دمبل مائل للأعلى":["دمبل وبنش مائل","مبتدئ","اضبط البنش على زاوية ٣٠ إلى ٤٥ درجة|أنزل الدمبلين حتى مستوى الصدر العلوي|ادفع للأعلى وقرّب الدمبلين قليلاً","لا تزد زاوية البنش عن ٤٥ حتى لا تتحول الحركة لأكتاف"],
+"ضغط دمبل مائل للأعلى":["دمبل وبنش مائل","مبتدئ","اضبط البنش على زاوية 30 إلى 45 درجة|أنزل الدمبلين حتى مستوى الصدر العلوي|ادفع للأعلى وقرّب الدمبلين قليلاً","لا تزد زاوية البنش عن 45 حتى لا تتحول الحركة لأكتاف"],
 "تجميع كيبل":["كيبل","مبتدئ","قف بين البكرتين وامسك المقبضين|اضغط بيديك للأمام مع ثني خفيف بالمرفقين|عُد ببطء وأنت تشعر بتمدد الصدر","ثبّت الجذع ولا تتأرجح"],
 "تجميع دمبل":["دمبل وبنش","متوسط","استلقِ والدمبلان فوق الصدر|افتح الذراعين للجانبين بقوس مع ثني بسيط بالمرفق|اجمعهما للأعلى وكأنك تحضن شجرة","لا تنزل أكثر من مستوى الكتفين"],
 "ضغط جهاز":["جهاز","مبتدئ","اضبط المقعد ليكون المقبضان بمستوى منتصف الصدر|ادفع للأمام حتى تفرد الذراعين|ارجع ببطء دون أن ترتطم الأثقال","مناسب للمبتدئين ولجولات الفشل الأخيرة"],
-"متوازي (Dips)":["وزن الجسم","متقدم","اصعد على المتوازي وذراعاك مفرودتان|انزل مع ميل خفيف للأمام حتى زاوية ٩٠ بالمرفقين|ادفع للأعلى","الميل للأمام يركّز على الصدر والوقوف العمودي على الترايسبس"],
+"متوازي (Dips)":["وزن الجسم","متقدم","اصعد على المتوازي وذراعاك مفرودتان|انزل مع ميل خفيف للأمام حتى زاوية 90 بالمرفقين|ادفع للأعلى","الميل للأمام يركّز على الصدر والوقوف العمودي على الترايسبس"],
 "سحب أمامي واسع":["جهاز سحب","مبتدئ","امسك البار بعرض أوسع من الكتفين|اسحبه إلى أعلى الصدر مع إبعاد المرفقين للأسفل|عُد ببطء حتى يتمدد الظهر","لا تتأرجح وابدأ الحركة بعضلات الظهر"],
-"تجديف بار":["بار","متوسط","انحنِ بالجذع قرابة ٤٥ درجة وظهرك مستقيم|اسحب البار نحو أسفل الصدر|أنزله ببطء","ثبّت أسفل الظهر ولا تدوّر العمود"],
+"تجديف بار":["بار","متوسط","انحنِ بالجذع قرابة 45 درجة وظهرك مستقيم|اسحب البار نحو أسفل الصدر|أنزله ببطء","ثبّت أسفل الظهر ولا تدوّر العمود"],
 "تجديف كيبل جالس":["كيبل","مبتدئ","اجلس وصدرك مرفوع وقدماك على الداعم|اسحب المقبض نحو البطن مع ضم لوحي الكتف|عُد ببطء","لا تميل للخلف كثيراً"],
 "سحب ذراع مستقيم":["كيبل","متوسط","قف أمام الكيبل مع ميل خفيف للأمام|اسحب البار للأسفل بذراعين شبه مفرودتين حتى الفخذين|ارجع ببطء","حرّك الكتف فقط ولا تثني المرفق"],
 "رفعة ميتة":["بار","متقدم","قف والبار فوق منتصف القدمين وامسكه|ارفعه بدفع الأرض بالقدمين وظهر مستقيم|افرد الورك والركبتين معاً ثم أنزله بتحكم","الظهر المستقيم أهم من الوزن، ابدأ بوزن خفيف"],
@@ -1206,14 +1218,14 @@ const HOW = {
 "ضغط ضيق":["بار وبنش","متوسط","استلقِ وامسك البار بعرض الكتفين|أنزله لأسفل الصدر مع إبقاء المرفقين قريبين|ادفع للأعلى","لا تضيّق القبضة أكثر من عرض الكتفين لحماية الرسغ"],
 "ترايسبس خلف الرأس كيبل":["كيبل","مبتدئ","أعطِ ظهرك للكيبل وامسك الحبل خلف الرأس|افرد الذراعين للأمام والأعلى|ارجع ببطء","يعمل على الرأس الطويل للعضلة"],
 "سكوات بار":["بار وحامل","متقدم","ضع البار على أعلى الظهر وقدماك بعرض الكتفين|انزل بالورك للخلف والأسفل حتى توازي الفخذان الأرض|ادفع الأرض بقدميك وعُد للوقوف","الركبتان بنفس اتجاه أصابع القدم"],
-"ضغط أرجل":["جهاز","مبتدئ","اجلس وضع قدميك بعرض الكتفين على المنصة|انزل ببطء حتى زاوية ٩٠ تقريباً|ادفع دون قفل الركبتين","لا ترفع الورك عن المقعد"],
+"ضغط أرجل":["جهاز","مبتدئ","اجلس وضع قدميك بعرض الكتفين على المنصة|انزل ببطء حتى زاوية 90 تقريباً|ادفع دون قفل الركبتين","لا ترفع الورك عن المقعد"],
 "رومانيان ديدلفت":["بار أو دمبل","متوسط","قف والبار أمام الفخذين|مرّر الورك للخلف وأنزل البار على طول الساقين مع ثني بسيط بالركبة|عُد بدفع الورك للأمام","يجب أن تشعر بتمدد خلف الفخذ"],
 "تمديد أرجل":["جهاز","مبتدئ","اجلس واضبط الوسادة فوق الكاحل|افرد الركبتين حتى النهاية|انزل ببطء","تجنب الأوزان الثقيلة جداً لحماية الركبة"],
 "ثني أرجل":["جهاز","مبتدئ","استلقِ أو اجلس مع الوسادة فوق الكعبين|اثنِ الركبتين وقرّب الكعبين من الأرداف|عُد ببطء","النزول البطيء يضاعف الفائدة"],
-"لانجز":["دمبل أو وزن الجسم","مبتدئ","قف وخذ خطوة واسعة للأمام|انزل حتى تصير الركبتان بزاوية ٩٠|ادفع بالقدم الأمامية للعودة","حافظ على الجذع منتصباً"],
+"لانجز":["دمبل أو وزن الجسم","مبتدئ","قف وخذ خطوة واسعة للأمام|انزل حتى تصير الركبتان بزاوية 90|ادفع بالقدم الأمامية للعودة","حافظ على الجذع منتصباً"],
 "سمانة واقف":["جهاز أو دمبل","مبتدئ","قف على حافة والكعبان خارجها|ارتفع على أطراف الأصابع لأعلى ما يمكن|انزل مع تمدد كامل","توقف ثانية عند القمة"],
 "كرنش":["وزن الجسم","مبتدئ","استلقِ واثنِ الركبتين ويداك بجانب الرأس|ارفع الكتفين عن الأرض بتقلص البطن|انزل ببطء","لا تسحب الرقبة بيديك"],
-"رفع أرجل":["وزن الجسم","متوسط","استلقِ وثبّت أسفل الظهر على الأرض|ارفع الساقين مفرودتين حتى ٩٠ درجة|انزل دون لمس الأرض","اثنِ الركبتين إن شعرت بشد في أسفل الظهر"],
+"رفع أرجل":["وزن الجسم","متوسط","استلقِ وثبّت أسفل الظهر على الأرض|ارفع الساقين مفرودتين حتى 90 درجة|انزل دون لمس الأرض","اثنِ الركبتين إن شعرت بشد في أسفل الظهر"],
 "بلانك":["وزن الجسم","مبتدئ","استند على الساعدين والمرفقان تحت الكتفين|ثبّت جسمك خطاً مستقيماً من الرأس للكعبين|اثبت مع شد البطن","لا تدع الورك يهبط أو يرتفع"],
 "كرنش كيبل":["كيبل","متوسط","اركع أمام الكيبل وامسك الحبل عند الرأس|اثنِ الجذع للأسفل نحو الركبتين بتقلص البطن|عُد ببطء","حرّك العمود الفقري لا الورك"]
 };
@@ -1239,22 +1251,26 @@ async function loadExStore() {
 }
 function getEx(name, group) {
     const b = HOW[name] || [], o = exStore[name] || {};
-    return { name, group: o.group || group, equip: o.equip ?? b[0] ?? '', level: o.level ?? b[1] ?? '', steps: o.steps?.length ? o.steps : (b[2] ? b[2].split('|') : []), tip: o.tip ?? b[3] ?? '', img: o.img || '', video: o.video || '', custom: !!o.custom };
+    return { name, group: o.group || group, equip: o.equip ?? b[0] ?? '', level: o.level ?? b[1] ?? '', steps: o.steps?.length ? o.steps : (b[2] ? b[2].split('|') : []), tip: o.tip ?? b[3] ?? '', img: o.img || '', video: o.video || '', custom: !!o.custom, en: o.en || '' };
 }
-const placeholder = (g) => `<div class="ex-ph" style="--h:${groupHue(g)}"><i class="fa-solid fa-dumbbell"></i></div>`;
+const placeholder = (g) => `<div class="ex-ph" style="--h:${groupHue(g)}"><b>${esc(g || '')}</b></div>`;
 function thumb(x) {
-    const id = ytId(x.video), src = safeUrl(x.img) || (id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : '');
-    return src ? `<img src="${esc(src)}" alt="" loading="lazy">` : placeholder(x.group);
+    const ims = imgsOf(x), id = ytId(x.video);
+    if (ims.length) return placeholder(x.group) + ims.map((u, i) => `<img class="xi xi${i}" src="${esc(u)}" alt="${esc(x.name)}" loading="lazy" onerror="this.remove()">`).join('');
+    const yt = id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : '';
+    return yt ? `<img class="xi" src="${esc(yt)}" alt="" loading="lazy">` : placeholder(x.group);
 }
 function mediaHtml(x) {
-    const id = ytId(x.video), v = safeUrl(x.video), im = safeUrl(x.img);
+    const id = ytId(x.video), v = safeUrl(x.video), ims = imgsOf(x);
     if (id) return `<div class="ex-embed"><iframe src="https://www.youtube.com/embed/${id}" allowfullscreen loading="lazy" title="${esc(x.name)}"></iframe></div>`;
     if (/\.(mp4|webm)(\?|$)/i.test(v)) return `<video class="ex-media" src="${esc(v)}" controls playsinline></video>`;
-    if (im) return `<img class="ex-media" src="${esc(im)}" alt="${esc(x.name)}" loading="lazy">`;
+    if (ims.length > 1) return `<div class="ex-frames">${ims.map((u, i) => `<figure><img src="${esc(u)}" alt="${esc(x.name)}" onerror="this.parentNode.remove()"><figcaption>${i ? 'النهاية' : 'البداية'}</figcaption></figure>`).join('')}</div>`;
+    if (ims.length) return `<img class="ex-media" src="${esc(ims[0])}" alt="${esc(x.name)}" loading="lazy">`;
     return placeholder(x.group);
 }
 
 window.openLibrary = async () => {
+    document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
     document.getElementById('lib-page').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     document.getElementById('lib-add').classList.toggle('hidden', currentUser?.role !== 'coach');
@@ -1266,6 +1282,7 @@ window.openLibrary = async () => {
     document.getElementById('lib-g').value = libF.group; document.getElementById('lib-e').value = libF.equip; document.getElementById('lib-l').value = libF.level;
     document.getElementById('lib-q').value = libF.q;
     renderLibraryPage();
+    ensureExImages(Object.values(LIB).flat().map(e => e[0])).then(ch => { if (ch) renderLibraryPage(); });
 };
 window.closeLibrary = () => { document.getElementById('lib-page').classList.add('hidden'); document.body.style.overflow = ''; };
 window.libSet = (k, v) => { libF[k] = v; if (k === 'group') document.getElementById('lib-g').value = v; renderLibraryPage(); };
@@ -1279,13 +1296,14 @@ function renderLibraryPage() {
     document.getElementById('lib-gchips').innerHTML = chip('all', 'الكل') + Object.keys(LIB).map(g => chip(g, g)).join('');
     document.getElementById('lib-count').textContent = `${list.length} تمرين`;
     document.getElementById('lib-grid').innerHTML = list.length ? list.map(x => `<div class="xc" tabindex="0" data-n="${esc(x.name)}" onclick="openExDetail(this.dataset.n)">
-        <div class="xc-thumb">${thumb(x)}</div>
+        <div class="xc-thumb">${thumb(x)}<span class="xc-g">${esc(x.group)}</span></div>
         <div class="xc-body"><strong>${esc(x.name)}</strong><div class="xc-tags"><span>${esc(x.group)}</span>${x.equip ? `<span>${esc(equipCat(x.equip))}</span>` : ''}${x.level ? `<span>${esc(x.level)}</span>` : ''}${x.video ? '<span class="tv"><i class="fa-solid fa-circle-play"></i></span>' : ''}</div></div></div>`).join('')
         : '<div class="empty-state" style="grid-column:1/-1"><i class="fa-solid fa-magnifying-glass"></i><p>لا توجد تمارين مطابقة</p></div>';
 }
 
 window.openExDetail = async (name) => {
     await loadExStore();
+    await ensureExImages([name]);
     const x = getEx(name, groupOf(name));
     const yq = encodeURIComponent(`${name} تمرين طريقة الأداء`);
     document.getElementById('ex-detail').innerHTML = `${mediaHtml(x)}
@@ -1294,7 +1312,7 @@ window.openExDetail = async (name) => {
         ${x.steps.length ? `<h4 class="mt-1">طريقة الأداء</h4><ol class="ex-steps">${x.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<p class="text-muted mt-1">لم تُضف طريقة أداء لهذا التمرين بعد.</p>'}
         ${x.tip ? `<div class="ex-tip"><i class="fa-solid fa-lightbulb"></i> ${esc(x.tip)}</div>` : ''}
         <div class="ex-actions"><a class="btn-secondary" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${yq}"><i class="fa-brands fa-youtube"></i> شاهد على يوتيوب</a>${currentUser?.role === 'coach' ? `<button class="btn-primary" data-n="${esc(x.name)}" onclick="openExEdit(this.dataset.n)"><i class="fa-solid fa-pen"></i> تعديل</button>` : ''}</div>`;
-    document.getElementById('ex-modal').classList.remove('hidden');
+    openModal('ex-modal');
 };
 
 window.openExEdit = async (name) => {
@@ -1304,26 +1322,28 @@ window.openExEdit = async (name) => {
     const set = (id, v) => document.getElementById(id).value = v;
     document.getElementById('ex-e-group').innerHTML = Object.keys(LIB).map(k => `<option>${esc(k)}</option>`).join('');
     set('ex-e-name', x.name); set('ex-e-group', x.group); set('ex-e-level', x.level || 'مبتدئ'); set('ex-e-equip', x.equip);
-    set('ex-e-steps', x.steps.join('\n')); set('ex-e-tip', x.tip); set('ex-e-img', x.img); set('ex-e-video', x.video);
+    set('ex-e-steps', x.steps.join('\n')); set('ex-e-tip', x.tip); set('ex-e-img', x.img); set('ex-e-video', x.video); set('ex-e-en', x.en || '');
     const locked = !isNew && !x.custom;
     document.getElementById('ex-e-name').disabled = locked;
     document.getElementById('ex-e-group').disabled = locked;
     document.getElementById('ex-e-del').classList.toggle('hidden', isNew || !x.custom);
     editingEx = { isNew, custom: x.custom };
     window.closeModal('ex-modal');
-    document.getElementById('ex-edit-modal').classList.remove('hidden');
+    openModal('ex-edit-modal');
 };
 
 window.saveEx = async (e) => {
     e.preventDefault();
     const g = (id) => document.getElementById(id).value.trim();
+    vClear(e.target);
     const name = g('ex-e-name'), group = g('ex-e-group');
-    if (!name) return;
+    if (!name) return vErr('ex-e-name', 'أدخل اسم التمرين');
     if (editingEx.isNew && LIB_MAP[name]) return showErr("يوجد تمرين بهذا الاسم");
-    const data = { name, group, equip: g('ex-e-equip'), level: g('ex-e-level'), steps: g('ex-e-steps').split('\n').map(t => t.trim()).filter(Boolean), tip: g('ex-e-tip'), img: safeUrl(g('ex-e-img')), video: safeUrl(g('ex-e-video')), custom: !!editingEx.custom, updatedAt: Date.now() };
+    const data = { name, group, equip: g('ex-e-equip'), level: g('ex-e-level'), steps: g('ex-e-steps').split('\n').map(t => t.trim()).filter(Boolean), tip: g('ex-e-tip'), img: safeUrl(g('ex-e-img')), video: safeUrl(g('ex-e-video')), en: g('ex-e-en'), custom: !!editingEx.custom, updatedAt: Date.now() };
     try {
         await setDoc(doc(db, "exerciseLib", exId(name)), data);
         exStore[name] = data;
+        delete exImgs[name]; ensureExImages([name]).then(ch => { if (ch) renderLibraryPage(); });
         if (data.custom && !LIB_MAP[name]) { const en = [name, 3, "10-12", 90]; LIB[group].push(en); LIB_MAP[name] = en; }
         window.closeModal('ex-edit-modal');
         renderLibraryPage();
@@ -1369,7 +1389,7 @@ document.addEventListener('keydown', e => {
 window.addCoach = async () => {
     const g = (id) => document.getElementById(id).value.trim();
     const name = g('nc-name'), id = g('nc-id'), pass = g('nc-pass');
-    if (!name || !id || pass.length < 4) return showErr("أدخل الاسم والرقم وكلمة مرور (٤ أحرف على الأقل)");
+    if (!name || !id || pass.length < 4) return showErr("أدخل الاسم والرقم وكلمة مرور (4 أحرف على الأقل)");
     try {
         if ((await getDoc(doc(db, "users", id))).exists()) return showErr("هذا الرقم مستخدم مسبقاً");
         await setDoc(doc(db, "users", id), { id, pass, name, role: "coach" });
@@ -1402,8 +1422,320 @@ document.querySelectorAll('[data-count]').forEach(el => {
     const to = +el.dataset.count, pre = el.dataset.prefix || '', suf = el.dataset.suffix || '', t0 = performance.now();
     const tick = (t) => {
         const k = Math.min(1, (t - t0) / 1800), v = Math.round(to * (1 - Math.pow(1 - k, 3)));
-        el.textContent = pre + v.toLocaleString('ar-EG') + suf;
+        el.textContent = pre + v.toLocaleString('en-US') + suf;
         if (k < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
 });
+
+
+// ========================================================
+// لوحة الأدمن: التحكم الكامل بالواجهة والباقات والمدربين
+// ========================================================
+const isAdmin = () => !!currentUser && (currentUser.id === '100' || currentUser.admin === true);
+const DEF_LAND = {
+    hero: { badge: 'تدريب علمي • متابعة لحظية', title: 'ارتقِ بمستواك البدني مع نظام تدريب رقمي متكامل', text: 'برامج تدريبية مصممة بدقة لهدفك، مربوطة بتطبيق متابعة احترافي يسجل أوزانك، يحسب حجم تدريبك، ويربطك بمدربك لحظة بلحظة.' },
+    stats: [{ n: 250, prefix: '+', suffix: '', label: 'متدرب ناجح' }, { n: 8, prefix: '', suffix: ' سنوات', label: 'خبرة ميدانية' }, { n: 100, prefix: '', suffix: '%', label: 'تخصيص مرن' }],
+    features: [
+        { icon: 'fa-sliders', title: 'برامج مرنة 100%', text: 'تحديث مستمر للتمارين والجولات والتكرارات بناءً على استجابة عضلاتك وتطور أوزانك.' },
+        { icon: 'fa-mobile-screen-button', title: 'تتبع احترافي داخل النادي', text: 'مقارنة فورية مع أوزانك السابقة، مؤقت راحة تلقائي، وحساب إجمالي حجم التدريب المرفوع.' },
+        { icon: 'fa-chart-line', title: 'إشراف مباشر من المدرب', text: 'تصل تقارير جلساتك وأوزانك إلى المدرب فور انتهاء التمرين لتحليل الأداء وتعديل الخطة.' }],
+    steps: [
+        { title: 'اختر باقتك', text: 'اطلب اشتراكك وحدد هدفك: تضخيم، تنشيف، أو لياقة عامة.' },
+        { title: 'استلم برنامجك', text: 'يصمم لك المدرب جدولاً مخصصاً وأهدافاً غذائية، وتصلك بيانات دخولك.' },
+        { title: 'تمرّن وتابع تقدمك', text: 'سجّل أوزانك وجولاتك ووجباتك، ويتابعك مدربك لحظة بلحظة.' }],
+    packages: [
+        { name: 'الباقة الأساسية', price: '30$', period: 'شهر واحد', features: ['برنامج تدريبي مخصص بالكامل', 'وصول كامل لتطبيق المتابعة', 'تعديل أسبوعي على الجدول'], featured: false },
+        { name: 'الباقة الاحترافية VIP', price: '75$', period: '3 أشهر', features: ['برنامج تدريبي + جدول غذائي مرن', 'وصول كامل لتطبيق المتابعة', 'تعديل فوري على التمارين والأوزان', 'مراجعة أسبوعية لتكنيك الأداء'], featured: true }],
+    faq: [
+        { q: 'هل أحتاج لخبرة سابقة؟', a: 'لا. تُبنى البرامج على مستواك من مبتدئ إلى متقدم، ولكل تمرين شرح خطوة بخطوة داخل مكتبة التمارين.' },
+        { q: 'كيف يتابعني المدرب؟', a: 'كل جولة ووزن ووجبة تسجلها تظهر لمدربك مباشرة مع إحصائيات تقدمك، ويصله تنبيه إذا غبت عن التمرين.' },
+        { q: 'هل يعمل على الجوال؟', a: 'نعم، التطبيق مصمم للجوال أولاً ويعمل من المتصفح بدون تثبيت.' },
+        { q: 'هل يمكن تعديل البرنامج؟', a: 'يعدّله المدرب حسب تقدمك، وتستطيع تعديل الأوزان والراحة وعدد الجولات بنفسك أثناء التمرين.' },
+        { q: 'كيف أشترك؟', a: 'اختر الباقة واملأ طلب الاشتراك، وسيتواصل معك المدرب لتفعيل حسابك وإرسال بيانات الدخول.' }],
+    cta: { title: 'جاهز لتبدأ تحولك؟', text: 'انضم الآن واحصل على برنامج مصمم لهدفك ومتابعة حقيقية خطوة بخطوة' },
+    footerText: 'تدريب علمي ومتابعة ذكية لكل متدرب', whatsapp: '', heroImage: '',
+    colors: { primary: '#7c6cff', violet: '#b06cff', teal: '#19e3c0' }, hidden: {}
+};
+const mergeLand = (d = {}) => ({ ...structuredClone(DEF_LAND), ...d, hero: { ...DEF_LAND.hero, ...d.hero }, cta: { ...DEF_LAND.cta, ...d.cta }, colors: { ...DEF_LAND.colors, ...d.colors }, hidden: { ...d.hidden } });
+let LAND = mergeLand();
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const getP = (p) => p.split('.').reduce((o, k) => o?.[k], LAND);
+const setP = (p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((o, k) => o[k], LAND)[last] = v; };
+
+function runCountUp() {
+    document.querySelectorAll('#land-stats [data-count]').forEach(el => {
+        const to = +el.dataset.count, pre = el.dataset.prefix || '', suf = el.dataset.suffix || '', t0 = performance.now();
+        const tick = (t) => { const k = Math.min(1, (t - t0) / 1600); el.textContent = pre + Math.round(to * (1 - Math.pow(1 - k, 3))).toLocaleString('en-US') + suf; if (k < 1) requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+    });
+}
+function observeReveal(root) {
+    root.querySelectorAll('.card, .faq-item').forEach(el => { el.classList.add('reveal'); revealObserver.observe(el); });
+}
+function renderLanding() {
+    const L = LAND, $ = (id) => document.getElementById(id);
+    $('land-badge').textContent = L.hero.badge; $('land-title').textContent = L.hero.title; $('land-text').textContent = L.hero.text;
+    $('land-stats').innerHTML = L.stats.map(x => `<div class="h-stat"><strong data-count="${+x.n || 0}" data-prefix="${esc(x.prefix)}" data-suffix="${esc(x.suffix)}">${esc(x.prefix)}${esc(x.n)}${esc(x.suffix)}</strong><span>${esc(x.label)}</span></div>`).join('');
+    runCountUp();
+    $('land-features').innerHTML = L.features.map(f => `<div class="card feature-card"><div class="icon-box"><i class="fa-solid ${esc(f.icon)}"></i></div><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></div>`).join('');
+    $('land-steps').innerHTML = L.steps.map((x, i) => `<div class="card step"><span class="step-n">${String(i + 1).padStart(2, '0')}</span><h3>${esc(x.title)}</h3><p>${esc(x.text)}</p></div>`).join('');
+    $('land-packages').innerHTML = L.packages.map(p => `<div class="card package-card ${p.featured ? 'featured' : ''}">${p.featured ? '<div class="popular-badge">الأكثر اختياراً</div>' : ''}<h3>${esc(p.name)}</h3><div class="price">${p.price ? esc(p.price) : 'تواصل للسعر'}${p.period ? `<small>/ ${esc(p.period)}</small>` : ''}</div><ul>${(p.features || []).map(f => `<li><i class="fa-solid fa-check"></i> ${esc(f)}</li>`).join('')}</ul><button class="${p.featured ? 'btn-primary' : 'btn-secondary'} full-width" data-n="${esc(p.name + ' - ' + (p.period || p.price))}" onclick="openJoinModal(this.dataset.n)">اشترك الآن</button></div>`).join('');
+    $('land-faq').innerHTML = L.faq.map(x => `<details class="faq-item"><summary>${esc(x.q)}</summary><p>${esc(x.a)}</p></details>`).join('');
+    ['land-features', 'land-steps', 'land-packages', 'land-faq'].forEach(id => observeReveal($(id)));
+    $('land-cta-title').textContent = L.cta.title; $('land-cta-text').textContent = L.cta.text; $('land-foot').textContent = L.footerText;
+    const wa = String(L.whatsapp || '').replace(/\D/g, '');
+    $('wa-float').classList.toggle('hidden', !wa);
+    if (wa) $('wa-float').href = `https://wa.me/${wa}`;
+    $('hero-overlay').style.backgroundImage = safeUrl(L.heroImage) ? `url("${safeUrl(L.heroImage)}")` : '';
+    ['about', 'how', 'transformations', 'calculator', 'packages', 'faq', 'land-cta'].forEach(id => $(id)?.classList.toggle('hidden', !!L.hidden[id]));
+    const c = L.colors, r = document.documentElement.style;
+    if ([c.primary, c.violet, c.teal].every(x => /^#[0-9a-f]{6}$/i.test(x))) {
+        r.setProperty('--primary', c.primary); r.setProperty('--primary-hover', c.primary); r.setProperty('--violet', c.violet); r.setProperty('--teal', c.teal); r.setProperty('--glow', rgba(c.primary, .4));
+    }
+}
+async function loadLanding() {
+    try { const sn = await getDoc(doc(db, "settings", "landing")); if (sn.exists()) LAND = mergeLand(sn.data()); } catch (e) {}
+    renderLanding();
+}
+
+// ---- واجهة الأدمن ----
+const ADM_TABS = [['overview', 'نظرة عامة', 'fa-gauge-high'], ['content', 'نصوص الواجهة', 'fa-pen-nib'], ['packages', 'الباقات', 'fa-tags'], ['lists', 'المميزات والأسئلة', 'fa-list-check'], ['look', 'المظهر والأقسام', 'fa-palette'], ['coaches', 'المدربون', 'fa-user-tie']];
+const SECS = [['about', 'المميزات'], ['how', 'كيف تبدأ'], ['transformations', 'التحولات'], ['calculator', 'حاسبة السعرات'], ['packages', 'الباقات'], ['faq', 'الأسئلة الشائعة'], ['land-cta', 'لافتة الدعوة']];
+const ADM_BAR = `<div class="adm-bar"><button class="btn-secondary" onclick="admReset()"><i class="fa-solid fa-rotate-left"></i> استرجاع الافتراضي</button><button class="btn-primary" onclick="admSave()"><i class="fa-solid fa-cloud-arrow-up"></i> حفظ ونشر على الموقع</button></div>`;
+let admTab = 'overview';
+const A = (p, label, o = {}) => {
+    const v = getP(p), at = `data-p="${p}"${o.lines ? ' data-lines="1"' : ''}`;
+    return `<div class="form-group"><label>${label}</label>${o.area
+        ? `<textarea ${at} rows="${o.rows || 3}">${esc(o.lines ? (v || []).join('\n') : v)}</textarea>`
+        : `<input type="${o.type || 'text'}" ${at} value="${esc(v)}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}>`}</div>`;
+};
+const ITEM = (key, i, inner) => `<div class="adm-item"><button class="btn-danger btn-sm adm-del" onclick="admDel('${key}',${i})"><i class="fa-solid fa-trash"></i></button>${inner}</div>`;
+const addBtn = (key, l) => `<button class="btn-secondary btn-sm" onclick="admAdd('${key}')"><i class="fa-solid fa-plus"></i> ${l}</button>`;
+
+window.renderAdmin = async () => {
+    if (!isAdmin()) return;
+    document.getElementById('admin-nav').innerHTML = ADM_TABS.map(([k, l, ic]) => `<button class="fchip ${admTab === k ? 'active' : ''}" onclick="admGo('${k}')"><i class="fa-solid ${ic}"></i> ${l}</button>`).join('');
+    const views = { overview: admOverview, content: admContent, packages: admPackages, lists: admLists, look: admLook, coaches: admCoaches };
+    document.getElementById('admin-body').innerHTML = '<p class="text-muted">جاري التحميل...</p>';
+    try { document.getElementById('admin-body').innerHTML = await views[admTab](); } catch (e) { showErr("تعذر التحميل: " + e.message); }
+};
+window.admGo = (t) => { admTab = t; renderAdmin(); };
+window.admAdd = (key) => {
+    const d = { stats: { n: 0, prefix: '', suffix: '', label: 'إحصائية' }, features: { icon: 'fa-star', title: 'ميزة جديدة', text: '' }, steps: { title: 'خطوة جديدة', text: '' }, faq: { q: 'سؤال جديد', a: '' }, packages: { name: 'باقة جديدة', price: '', period: 'شهر', features: ['ميزة'], featured: false } };
+    LAND[key].push(structuredClone(d[key])); renderAdmin();
+};
+window.admDel = (key, i) => { LAND[key].splice(i, 1); renderAdmin(); };
+window.admReset = () => { if (confirm("استرجاع كل نصوص الواجهة للقيم الافتراضية؟ (لن يُنشر قبل الضغط على حفظ)")) { LAND = mergeLand(); renderAdmin(); } };
+window.admSave = async () => {
+    try { await setDoc(doc(db, "settings", "landing"), { ...LAND, updatedAt: Date.now() }); renderLanding(); showToast("تم النشر على الموقع"); }
+    catch (e) { showErr("تعذر النشر: " + e.message); }
+};
+document.getElementById('admin-body').addEventListener('input', (e) => {
+    const el = e.target, p = el.dataset.p;
+    if (!p) return;
+    const v = el.type === 'checkbox' ? el.checked : el.value;
+    setP(p, el.dataset.lines ? v.split('\n').map(x => x.trim()).filter(Boolean) : v);
+});
+
+async function admOverview() {
+    const [us, ls, rs] = await Promise.all([getDocs(collection(db, "users")), getDocs(collection(db, "workoutLogs")), getDocs(collection(db, "joinRequests"))]);
+    const users = []; us.forEach(d => users.push(d.data()));
+    const coaches = users.filter(u => u.role === 'coach'), trainees = users.filter(u => u.role === 'trainee');
+    const wk = Date.now() - 7 * 864e5; let l7 = 0; ls.forEach(d => { if (d.data().timestamp > wk) l7++; });
+    const tile = (v, l) => `<div class="tile"><strong>${v}</strong><span>${l}</span></div>`;
+    return `<div class="tiles adm-tiles">${tile(coaches.length, 'مدربون')}${tile(trainees.length, 'متدربون')}${tile(l7, 'جلسات آخر 7 أيام')}${tile(rs.size, 'طلبات اشتراك معلّقة')}</div>
+        <div class="card"><h3>المدربون ومتدربوهم</h3><div class="mt-1">${coaches.map(c => `<div class="meal-row"><strong>${esc(c.name)} <span class="text-muted">#${esc(c.id)}</span></strong><span class="tag-success">${trainees.filter(t => (t.coachId || '100') === c.id).length} متدرب</span></div>`).join('')}</div></div>`;
+}
+function admContent() {
+    return `<div class="settings-grid">
+        <div class="card"><h3><i class="fa-solid fa-rocket"></i> الواجهة الرئيسية</h3>${A('hero.badge', 'الشارة العلوية')}${A('hero.title', 'العنوان الرئيسي', { area: 1, rows: 2 })}${A('hero.text', 'النص التعريفي', { area: 1, rows: 4 })}${A('heroImage', 'رابط صورة الخلفية (اختياري)', { ph: 'https://...' })}</div>
+        <div class="card"><h3><i class="fa-solid fa-chart-simple"></i> أرقام الواجهة</h3>${LAND.stats.map((s, i) => ITEM('stats', i, `<div class="adm-grid">${A(`stats.${i}.n`, 'الرقم', { type: 'number' })}${A(`stats.${i}.label`, 'الوصف')}${A(`stats.${i}.prefix`, 'قبل الرقم', { ph: '+' })}${A(`stats.${i}.suffix`, 'بعد الرقم', { ph: '%' })}</div>`)).join('')}${addBtn('stats', 'رقم')}</div>
+        <div class="card"><h3><i class="fa-solid fa-bullhorn"></i> الدعوة والتواصل</h3>${A('cta.title', 'عنوان لافتة الدعوة')}${A('cta.text', 'نص اللافتة')}${A('whatsapp', 'رقم واتساب (بالرمز الدولي، بدون +)', { ph: '905xxxxxxxxx' })}${A('footerText', 'وصف الفوتر')}</div></div>${ADM_BAR}`;
+}
+function admPackages() {
+    return `${LAND.packages.map((p, i) => ITEM('packages', i, `<div class="adm-grid">${A(`packages.${i}.name`, 'اسم الباقة')}${A(`packages.${i}.price`, 'السعر', { ph: '30$' })}${A(`packages.${i}.period`, 'المدة', { ph: 'شهر واحد' })}</div>${A(`packages.${i}.features`, 'المميزات (كل ميزة في سطر)', { area: 1, lines: 1, rows: 4 })}<label class="chk"><input type="checkbox" data-p="packages.${i}.featured" ${p.featured ? 'checked' : ''}> باقة مميزة (الأكثر اختياراً)</label>`)).join('')}${addBtn('packages', 'باقة جديدة')}${ADM_BAR}`;
+}
+function admLists() {
+    return `<div class="settings-grid">
+        <div class="card"><h3><i class="fa-solid fa-star"></i> المميزات</h3>${LAND.features.map((f, i) => ITEM('features', i, `${A(`features.${i}.title`, 'العنوان')}${A(`features.${i}.icon`, 'اسم الأيقونة (FontAwesome)', { ph: 'fa-dumbbell' })}${A(`features.${i}.text`, 'الوصف', { area: 1 })}`)).join('')}${addBtn('features', 'ميزة')}</div>
+        <div class="card"><h3><i class="fa-solid fa-shoe-prints"></i> خطوات البدء</h3>${LAND.steps.map((f, i) => ITEM('steps', i, `${A(`steps.${i}.title`, 'العنوان')}${A(`steps.${i}.text`, 'الوصف', { area: 1 })}`)).join('')}${addBtn('steps', 'خطوة')}</div>
+        <div class="card"><h3><i class="fa-solid fa-circle-question"></i> الأسئلة الشائعة</h3>${LAND.faq.map((f, i) => ITEM('faq', i, `${A(`faq.${i}.q`, 'السؤال')}${A(`faq.${i}.a`, 'الجواب', { area: 1 })}`)).join('')}${addBtn('faq', 'سؤال')}</div></div>${ADM_BAR}`;
+}
+function admLook() {
+    return `<div class="settings-grid">
+        <div class="card"><h3><i class="fa-solid fa-palette"></i> ألوان الموقع</h3><p class="text-muted mt-half">تتغير الأزرار والتدرجات في كل الموقع</p>
+            <div class="adm-grid mt-1">${A('colors.primary', 'الرئيسي', { type: 'color' })}${A('colors.violet', 'الثانوي', { type: 'color' })}${A('colors.teal', 'اللون المميز', { type: 'color' })}</div></div>
+        <div class="card"><h3><i class="fa-solid fa-eye-slash"></i> إظهار وإخفاء الأقسام</h3><div class="mt-1">${SECS.map(([id, l]) => `<label class="chk"><input type="checkbox" data-p="hidden.${id}" ${LAND.hidden[id] ? 'checked' : ''}> إخفاء قسم «${l}»</label>`).join('')}</div></div></div>${ADM_BAR}`;
+}
+async function admCoaches() {
+    const us = await getDocs(collection(db, "users")), coaches = [];
+    us.forEach(d => { if (d.data().role === 'coach') coaches.push(d.data()); });
+    return `<div class="card"><h3>المدربون</h3><div class="mt-1">${coaches.map(c => `<div class="meal-row"><div><strong>${esc(c.name)}</strong> <span class="text-muted">#${esc(c.id)}</span></div><div class="rr-actions" data-id="${esc(c.id)}"><button class="btn-secondary btn-sm" title="كلمة مرور جديدة" onclick="admCoachPass(this.parentNode.dataset.id)"><i class="fa-solid fa-key"></i></button>${c.id !== '100' ? `<button class="btn-danger btn-sm" title="حذف" onclick="admCoachDel(this.parentNode.dataset.id)"><i class="fa-solid fa-trash"></i></button>` : ''}</div></div>`).join('')}</div></div>
+        <div class="card mt-1"><h3>إضافة مدرب</h3><div class="adm-grid mt-1"><div class="form-group"><label>الاسم</label><input id="ac-name"></div><div class="form-group"><label>رقم الدخول</label><input id="ac-id"></div><div class="form-group"><label>كلمة المرور</label><input id="ac-pass"></div></div><button class="btn-primary" onclick="admAddCoach()"><i class="fa-solid fa-user-plus"></i> إنشاء</button></div>`;
+}
+window.admAddCoach = async () => {
+    const g = (id) => document.getElementById(id).value.trim(), name = g('ac-name'), id = g('ac-id'), pass = g('ac-pass');
+    if (!name || !id || pass.length < 4) return showErr("أدخل الاسم والرقم وكلمة مرور (4 أحرف على الأقل)");
+    try {
+        if ((await getDoc(doc(db, "users", id))).exists()) return showErr("هذا الرقم مستخدم مسبقاً");
+        await setDoc(doc(db, "users", id), { id, pass, name, role: "coach" });
+        showToast(`تم إنشاء حساب ${name}`); renderAdmin();
+    } catch (e) { showErr("تعذر الإنشاء: " + e.message); }
+};
+window.admCoachPass = async (id) => {
+    const p = (window.prompt("كلمة المرور الجديدة للمدرب:", '') || '').trim();
+    if (p.length < 4) return;
+    try { await setDoc(doc(db, "users", id), { pass: p }, { merge: true }); showToast("تم تغيير كلمة المرور"); } catch (e) { showErr("تعذر التغيير: " + e.message); }
+};
+window.admCoachDel = async (id) => {
+    if (!confirm("حذف هذا المدرب؟ سيُنقل متدربوه إلى حسابك الرئيسي.")) return;
+    try {
+        const us = await getDocs(collection(db, "users"));
+        for (const d of us.docs) if (d.data().coachId === id) await setDoc(doc(db, "users", d.id), { coachId: '100' }, { merge: true });
+        await deleteDoc(doc(db, "users", id));
+        showToast("تم حذف المدرب"); renderAdmin();
+    } catch (e) { showErr("تعذر الحذف: " + e.message); }
+};
+
+renderLanding();
+if (FIREBASE_READY) loadLanding();
+
+
+// ========================================================
+// إدارة الحالات والنوافذ + التحقق + أدوات مساعدة
+// ========================================================
+function setView(v) {
+    document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+    window.closeLibrary?.();
+    const show = { landing: ['landing-page', 'public-nav'], trainee: ['trainee-dashboard', 'app-nav'], coach: ['coach-dashboard', 'app-nav'] }[v];
+    ['landing-page', 'public-nav', 'app-nav', 'trainee-dashboard', 'coach-dashboard'].forEach(id => document.getElementById(id).classList.toggle('hidden', !show.includes(id)));
+    document.body.dataset.view = v;
+    window.scrollTo(0, 0);
+}
+window.openModal = (id) => {
+    document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+    const m = document.getElementById(id);
+    m.classList.remove('hidden');
+    m.querySelector('input:not([type=hidden]), select, textarea')?.focus({ preventScroll: true });
+};
+function vErr(id, msg) {
+    const el = document.getElementById(id);
+    el.classList.add('invalid');
+    let sm = el.parentNode.querySelector('.field-err');
+    if (!sm) { sm = document.createElement('small'); sm.className = 'field-err'; el.parentNode.appendChild(sm); }
+    sm.textContent = msg;
+    el.focus();
+    return false;
+}
+function vClear(form) {
+    form.querySelectorAll('.invalid').forEach(e => e.classList.remove('invalid'));
+    form.querySelectorAll('.field-err').forEach(e => e.remove());
+}
+document.addEventListener('input', (e) => {
+    if (e.target.classList?.contains('invalid')) { e.target.classList.remove('invalid'); e.target.parentNode.querySelector('.field-err')?.remove(); }
+});
+const genPass = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+const passRuleErr = (p, role) => {
+    if (p === '123') return 'كلمة المرور هذه شائعة، اختر غيرها';
+    if (role === 'coach') return (p.length < 8 || !/[A-Za-z\u0600-\u06FF]/.test(p) || !/[0-9]/.test(p)) ? 'كلمة مرور المدرب: 8 أحرف على الأقل وتجمع حروفاً وأرقاماً' : '';
+    return p.length < 6 ? 'كلمة المرور 6 أحرف على الأقل' : '';
+};
+window.forceChangePass = async (e) => {
+    e.preventDefault(); vClear(e.target);
+    const a = document.getElementById('fp-new').value, b = document.getElementById('fp-conf').value;
+    const bad = passRuleErr(a, currentUser.role);
+    if (bad) return vErr('fp-new', bad);
+    if (a !== b) return vErr('fp-conf', 'التأكيد غير مطابق');
+    try {
+        await setDoc(doc(db, "users", currentUser.id), { pass: a }, { merge: true });
+        currentUser.pass = a;
+        try { localStorage.setItem('cp_session', JSON.stringify({ id: currentUser.id, pass: a })); } catch (x) {}
+        e.target.reset();
+        window.closeModal('force-pass-modal');
+        showToast("تم تعيين كلمة المرور الجديدة");
+    } catch (err) { showErr("تعذر الحفظ: " + err.message); }
+};
+calcCalories();
+calculate1RM();
+
+
+// ========================================================
+// صور التمارين: قاعدة بيانات Free Exercise DB (ملكية عامة) — صورتان لكل تمرين (بداية / نهاية)
+// ========================================================
+const IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+const IMG_DB = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
+const EN = {
+    'ضغط بار مستوي': [['barbell', 'bench', 'press', 'medium'], ['barbell', 'bench', 'press']],
+    'ضغط دمبل مائل للأعلى': [['incline', 'dumbbell', 'press']],
+    'تجميع كيبل': [['cable', 'crossover'], ['cable', 'fly']],
+    'تجميع دمبل': [['dumbbell', 'flyes']],
+    'ضغط جهاز': [['machine', 'bench', 'press'], ['chest', 'press']],
+    'متوازي (Dips)': [['dips', 'chest'], ['dip']],
+    'سحب أمامي واسع': [['wide-grip', 'lat', 'pulldown'], ['lat', 'pulldown']],
+    'تجديف بار': [['bent', 'over', 'barbell', 'row']],
+    'تجديف كيبل جالس': [['seated', 'cable', 'row']],
+    'سحب ذراع مستقيم': [['straight-arm', 'pulldown']],
+    'رفعة ميتة': [['barbell', 'deadlift']],
+    'عقلة': [['pullups'], ['pull-up'], ['chin-up']],
+    'ضغط أكتاف دمبل': [['dumbbell', 'shoulder', 'press']],
+    'رفرفة جانبي': [['side', 'lateral', 'raise'], ['lateral', 'raise']],
+    'رفرفة أمامي': [['front', 'dumbbell', 'raise']],
+    'رفرفة خلفي': [['reverse', 'flyes'], ['rear', 'delt']],
+    'ضغط أرنولد': [['arnold', 'press']],
+    'سحب للوجه': [['face', 'pull']],
+    'باي بار': [['barbell', 'curl']],
+    'باي دمبل تبادلي': [['dumbbell', 'alternate', 'curl'], ['alternate', 'curl']],
+    'باي هامر': [['hammer', 'curl']],
+    'باي تركيز': [['concentration', 'curl']],
+    'ترايسبس حبل': [['triceps', 'pushdown', 'rope'], ['triceps', 'pushdown']],
+    'ترايسبس فرنسي': [['skullcrusher'], ['lying', 'triceps', 'press']],
+    'ضغط ضيق': [['close-grip', 'bench', 'press']],
+    'ترايسبس خلف الرأس كيبل': [['cable', 'overhead', 'triceps'], ['overhead', 'triceps', 'extension']],
+    'سكوات بار': [['barbell', 'squat']],
+    'ضغط أرجل': [['leg', 'press']],
+    'رومانيان ديدلفت': [['romanian', 'deadlift']],
+    'تمديد أرجل': [['leg', 'extension']],
+    'ثني أرجل': [['lying', 'leg', 'curl'], ['leg', 'curl']],
+    'لانجز': [['dumbbell', 'lunge'], ['lunge']],
+    'سمانة واقف': [['standing', 'calf', 'raise']],
+    'كرنش': [['crunch']],
+    'رفع أرجل': [['hanging', 'leg', 'raise'], ['leg', 'raise']],
+    'بلانك': [['plank']],
+    'كرنش كيبل': [['cable', 'crunch']]
+};
+const NOISE = ['close', 'wide', 'incline', 'decline', 'reverse', 'one-arm', 'single', 'smith', 'band', 'chain', 'kettlebell', 'stability', 'ball', 'suspended', 'wheel', 'towel', 'drop', 'isometric', 'alternating', 'weighted'];
+let exImgs = {}, exImgDB = null, exImgBusy = null;
+try { exImgs = JSON.parse(localStorage.getItem('cp_eximg_v1') || '{}'); } catch (e) {}
+
+const imgsOf = (x) => safeUrl(x.img) ? [x.img] : (exImgs[x.name] || []);
+const exThumb = (name) => {
+    const u = (exImgs[name] || [])[0] || safeUrl(exStore[name]?.img);
+    return u ? `<img class="ex-thumb" src="${esc(u)}" alt="" loading="lazy" data-n="${esc(name)}" onclick="openExDetail(this.dataset.n)" onerror="this.remove()">` : '';
+};
+function matchEx(alts, db) {
+    for (const toks of alts) {
+        const noise = NOISE.filter(n => !toks.some(t => t.includes(n) || n.includes(t)));
+        let best = null;
+        for (const e of db) {
+            const n = e.name.toLowerCase();
+            if (toks.every(t => n.includes(t)) && !noise.some(w => n.includes(w)) && (!best || e.name.length < best.name.length)) best = e;
+        }
+        if (best?.images?.length) return best.images.slice(0, 2).map(p => IMG_BASE + p);
+    }
+    return [];
+}
+async function ensureExImages(names) {
+    const need = [...new Set(names)].filter(n => !(n in exImgs));
+    if (!need.length) return false;
+    if (!exImgBusy) exImgBusy = fetch(IMG_DB).then(r => r.json()).then(d => (exImgDB = d)).catch(() => null);
+    const db = exImgDB || await exImgBusy;
+    if (!db) { exImgBusy = null; return false; }
+    need.forEach(n => {
+        const en = exStore[n]?.en;
+        const alts = en ? [en.toLowerCase().split(/[\s,]+/).filter(Boolean)] : EN[n];
+        exImgs[n] = alts ? matchEx(alts, db) : [];
+    });
+    try { localStorage.setItem('cp_eximg_v1', JSON.stringify(exImgs)); } catch (e) {}
+    return true;
+}

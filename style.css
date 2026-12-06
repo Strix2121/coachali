@@ -417,7 +417,7 @@ body.t-light .trainee-app,body.t-light .lib-page,body.t-light .modal-content{--p
 /* ==========================================================
    v5: الواجهة الرئيسية — تصميم عصري
    ========================================================== */
-#scroll-progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--primary),var(--teal));z-index:3000;box-shadow:0 0 12px var(--glow)}
+#scroll-progress{position:fixed;top:0;left:0;height:3px;width:100%;transform:scaleX(0);transform-origin:left;will-change:transform;background:linear-gradient(90deg,var(--primary),var(--teal));z-index:3000;box-shadow:0 0 12px var(--glow)}
 .kicker{display:inline-block;margin-bottom:.8rem;padding:.3rem 1rem;border-radius:999px;background:rgba(124,108,255,.12);border:1px solid rgba(124,108,255,.3);color:#cfc9ff;font-size:.8rem;font-weight:700}
 .btn-light{background:#fff;color:#1e1b4b;box-shadow:0 14px 34px -10px rgba(0,0,0,.4);padding:.65rem 1.25rem;border-radius:14px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:.6rem;transition:transform .25s var(--ease)}
 .btn-light:hover{transform:translateY(-3px)}
@@ -712,8 +712,43 @@ html{scroll-padding-top:84px}
   .modal{overflow-y:auto;padding:.8rem}
   .modal-content{max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain}
   .modal.hidden,.lib-page.hidden,.floating-timer.hidden,.trainee-app.hidden,.app-section.hidden,.app-container.hidden,.tab-content.hidden{display:none!important}
-  body:has(.modal:not(.hidden)),body:has(.lib-page:not(.hidden)){overflow:hidden}
-  body:has(.modal:not(.hidden)) :is(.wa-float,.floating-timer,.bottom-nav),
-  body:has(.lib-page:not(.hidden)) :is(.wa-float,.floating-timer,.bottom-nav){visibility:hidden}
   .lib-page{overscroll-behavior:contain}
+}
+
+/* ==========================================================
+   v10: تسريع الموبايل (نفس الشكل، بدون المؤثرات الثقيلة)
+   ========================================================== */
+@media (max-width:767px){
+  /* إزالة التمويه الثقيل (backdrop-filter) واستبداله بخلفيات معتمة */
+  .card,.stat-card,.btn-secondary,.float-chip,.navbar,.lib-top,.adm-bar,.bottom-nav,.toast,.modal,.modal-content,.editor-box,.ticker,.set-line{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .navbar{background:rgba(16,16,25,.94)}
+  .modal{background:rgba(3,3,8,.82)}
+  .modal-content{background:#12121e}
+  .lib-top{background:rgba(7,7,13,.96)}
+  body.trainee-mode.t-light .lib-top{background:rgba(243,241,255,.97)}
+  .adm-bar{background:#0e0e18}
+  .float-chip{background:#12121e}
+  .bottom-nav{background:var(--s1)}
+  .editor-box{background:#12121e}
+  .card,.stat-card{background:linear-gradient(180deg,#171724,#12121c)}
+  .trainee-app .card{background:var(--s1)}
+
+  /* خلفيات وتأثيرات ثابتة ثقيلة */
+  body::before{position:absolute;inset:0 0 auto 0;height:100vh;background:radial-gradient(60% 50% at 85% 0,rgba(124,108,255,.2),transparent 70%),radial-gradient(50% 40% at 0 40%,rgba(25,227,192,.08),transparent 70%)}
+  .hero::before{display:none}
+  .hero::after{animation:none;filter:none;width:340px;height:340px;background:radial-gradient(circle,rgba(124,108,255,.35),transparent 70%)}
+  .hero-overlay{mix-blend-mode:normal;opacity:.1}
+  .card::before,.stat-card::before{display:none}
+  .card,.stat-card{box-shadow:none}
+  .phone{box-shadow:0 20px 40px -20px rgba(124,108,255,.6),0 0 0 6px rgba(255,255,255,.07);will-change:transform}
+  .float-chip{box-shadow:0 8px 16px -8px rgba(0,0,0,.6);will-change:transform}
+  .ticker-track{will-change:transform}
+  .btn-primary::after{display:none}
+  .btn-primary{box-shadow:0 8px 18px -8px var(--glow)}
+
+  /* رسم الأقسام السفلية عند الاقتراب منها فقط */
+  #about,#how,#transformations,#calculator,#packages,#faq,.cta-banner,.footer{content-visibility:auto;contain-intrinsic-size:auto 520px}
+}
+@media (hover:none){
+  .card::before,.stat-card::before{display:none}
 }

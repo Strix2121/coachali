@@ -736,6 +736,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') document.que
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && !m.classList.contains('no-dismiss')) m.classList.add('hidden'); }));
 window.addEventListener('scroll', () => document.getElementById('main-navbar').classList.toggle('scrolled', window.scrollY > 10), { passive: true });
 document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
     const c = e.target.closest?.('.card, .stat-card');
     if (!c) return;
     const r = c.getBoundingClientRect();
@@ -1414,9 +1415,14 @@ window.toggleTheme = () => {
 
 
 // ---- شريط تقدم التمرير + عدّاد الأرقام ----
+let spTick = false;
 window.addEventListener('scroll', () => {
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    document.getElementById('scroll-progress').style.width = (max > 0 ? window.scrollY / max * 100 : 0) + '%';
+    if (spTick) return; spTick = true;
+    requestAnimationFrame(() => {
+        spTick = false;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        document.getElementById('scroll-progress').style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+    });
 }, { passive: true });
 document.querySelectorAll('[data-count]').forEach(el => {
     const to = +el.dataset.count, pre = el.dataset.prefix || '', suf = el.dataset.suffix || '', t0 = performance.now();

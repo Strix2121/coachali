@@ -1041,20 +1041,27 @@ function renderRoster() {
     document.getElementById('roster-count').textContent = `(${list.length} من ${rows.length})`;
     document.getElementById('clients-list').innerHTML = list.length ? list.map(({ u, st, status }) => {
         const [gl, gi, gc] = gInfo(u.gender), [sl, sc] = STATUS[status], t = getTargets(u);
-        return `<div class="roster-row">
-            <div class="avatar ${gc}">${esc(String(u.name || '?').trim().charAt(0))}</div>
-            <div class="rr-main"><strong>${esc(u.name)}</strong><span class="text-muted">#${esc(u.id)} · ${esc(u.goal)}</span></div>
-            <span class="gbadge ${gc}"><i class="fa-solid ${gi}"></i> ${gl}</span>
-            <span class="stchip ${sc}">${sl}</span>
-            <div class="rr-stat"><strong>${st.s7}<small>/${st.total}</small></strong><span>جلسات أسبوع / كلي</span></div>
-            <div class="rr-stat"><strong>${st.avg || '—'}</strong><span>سعرات / ${t.kcal}</span></div>
-            <div class="rr-stat"><strong>${ago(st.last)}</strong><span>آخر نشاط</span></div>
+        return `<div class="roster-row" data-st="${status}">
+            <div class="rr-head">
+                <div class="avatar ${gc}">${esc(String(u.name || '?').trim().charAt(0))}</div>
+                <div class="rr-main"><strong>${esc(u.name)}</strong><span class="text-muted">#${esc(u.id)} · ${esc(u.goal)}</span></div>
+                <span class="gbadge ${gc}"><i class="fa-solid ${gi}"></i> ${gl}</span>
+                <span class="stchip ${sc}">${sl}</span>
+            </div>
+            <div class="rr-kpis">
+                <div class="rr-stat"><strong>${st.s7}<small>/${st.total}</small></strong><span>جلسات أسبوع / كلي</span></div>
+                <div class="rr-stat"><strong>${st.avg || '—'}</strong><span>سعرات / ${t.kcal}</span><i class="kbar"><b style="width:${Math.min(100, Math.round((st.avg || 0) / (t.kcal || 1) * 100))}%"></b></i></div>
+                <div class="rr-stat"><strong>${ago(st.last)}</strong><span>آخر نشاط</span></div>
+            </div>
             <div class="rr-actions" data-id="${esc(u.id)}" data-name="${esc(u.name)}">
-                <button class="btn-primary btn-sm" onclick="openProgramEditor(this.parentNode.dataset.id, this.parentNode.dataset.name)"><i class="fa-solid fa-pen-to-square"></i> البرنامج</button>
-                <button class="btn-secondary btn-sm" title="تبديل الجنس" onclick="cycleGender(this.parentNode.dataset.id)"><i class="fa-solid fa-venus-mars"></i></button>
-                <button class="btn-secondary btn-sm" title="نسخ بيانات الدخول" onclick="copyLogin(this.parentNode.dataset.id)"><i class="fa-regular fa-copy"></i></button>
-                <button class="btn-secondary btn-sm" title="تغيير كلمة المرور" onclick="resetPass(this.parentNode.dataset.id)"><i class="fa-solid fa-key"></i></button>
-                <button class="btn-danger btn-sm" title="حذف المشترك" onclick="deleteTrainee(this.parentNode.dataset.id)"><i class="fa-solid fa-trash"></i></button>
+                <button class="btn-primary btn-sm rr-prog" onclick="openProgramEditor(this.parentNode.dataset.id, this.parentNode.dataset.name)"><i class="fa-solid fa-pen-to-square"></i> البرنامج</button>
+                <button class="btn-secondary btn-sm rr-more-btn" aria-label="المزيد من الإجراءات" onclick="this.closest('.roster-row').classList.toggle('menu-open')"><i class="fa-solid fa-ellipsis"></i></button>
+                <div class="rr-menu" data-id="${esc(u.id)}" data-name="${esc(u.name)}">
+                    <button class="btn-secondary btn-sm" title="تبديل الجنس" onclick="cycleGender(this.parentNode.dataset.id)"><i class="fa-solid fa-venus-mars"></i><span class="lbl">تبديل الجنس</span></button>
+                    <button class="btn-secondary btn-sm" title="نسخ بيانات الدخول" onclick="copyLogin(this.parentNode.dataset.id)"><i class="fa-regular fa-copy"></i><span class="lbl">نسخ بيانات الدخول</span></button>
+                    <button class="btn-secondary btn-sm" title="تغيير كلمة المرور" onclick="resetPass(this.parentNode.dataset.id)"><i class="fa-solid fa-key"></i><span class="lbl">كلمة المرور</span></button>
+                    <button class="btn-danger btn-sm" title="حذف المشترك" onclick="deleteTrainee(this.parentNode.dataset.id)"><i class="fa-solid fa-trash"></i><span class="lbl">حذف</span></button>
+                </div>
             </div></div>`;
     }).join('') : '<div class="empty-state"><i class="fa-solid fa-user-slash"></i><p>لا يوجد مشتركون مطابقون للفلتر</p></div>';
 }

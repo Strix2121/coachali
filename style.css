@@ -649,7 +649,8 @@ html{scroll-padding-top:84px}
    ========================================================== */
 @media (max-width:767px){
   /* 1) منع التمرير الأفقي */
-  html,body{max-width:100%;overflow-x:hidden}
+  html{max-width:100%}
+  body{max-width:100%;overflow-x:hidden}
   main,section,header,nav,footer,form,.card,.modal-content,.app-container,.container,.lib-body{max-width:100%}
   *,*::before,*::after{box-sizing:border-box}
   img,video,iframe,canvas,svg,table{max-width:100%}
@@ -858,4 +859,33 @@ html{scroll-padding-top:84px}
   .prog-grid span{display:block;line-height:1.35}
   .log-card>div:first-child strong{font-size:1rem}
   .log-card p{font-size:.84rem;line-height:1.6}
+}
+
+/* ==========================================================
+   v13: الهيدر العلوي كقائمة ثلاث خطوط (همبرغر) على الموبايل
+   ========================================================== */
+.nav-toggle{display:none}
+@media (max-width:768px){
+  .navbar{position:fixed;top:8px;left:10px;right:10px;width:auto;margin:0;z-index:800;border-radius:22px;padding:.45rem .6rem .45rem .5rem}
+  .navbar .logo{margin:0}
+  .nav-toggle{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;width:46px;height:46px;padding:0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid var(--border-color);cursor:pointer}
+  .nav-toggle span{display:block;width:22px;height:2.5px;border-radius:3px;background:#fff;transition:transform .25s,opacity .2s}
+  .navbar.menu-open .nav-toggle{background:var(--primary)}
+  .navbar.menu-open .nav-toggle span:nth-child(1){transform:translateY(7.5px) rotate(45deg)}
+  .navbar.menu-open .nav-toggle span:nth-child(2){opacity:0}
+  .navbar.menu-open .nav-toggle span:nth-child(3){transform:translateY(-7.5px) rotate(-45deg)}
+
+  /* لوحة القائمة المنسدلة */
+  .navbar .nav-links,.navbar .user-nav{display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;flex-direction:column;align-items:stretch;gap:.25rem;padding:.6rem;background:#12121e;border:1px solid var(--border-color);border-radius:22px;box-shadow:0 24px 50px -12px rgba(0,0,0,.75)}
+  .navbar.menu-open .nav-links:not(.hidden){display:flex}
+  .navbar.menu-open .user-nav:not(.hidden){display:flex}
+  .navbar .nav-links li:not(:last-child){display:block}
+  .navbar .nav-links li a{display:block;padding:.9rem 1rem;border-radius:14px;font-size:1rem;color:#e7e7f3}
+  .navbar .nav-links li a:active{background:rgba(255,255,255,.08)}
+  .navbar .nav-links li:last-child{padding-top:.4rem;margin-top:.2rem;border-top:1px solid var(--border-color)}
+  .navbar .nav-links li:last-child .btn-primary{width:100%;min-height:50px;justify-content:center}
+  .navbar .user-badge{max-width:none;text-align:center;padding:.8rem 1rem;border-radius:14px}
+  .navbar .user-nav .btn-icon-danger{width:100%;min-height:50px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:.5rem}
+  .navbar .user-nav .btn-icon-danger::after{content:"تسجيل الخروج";font-family:inherit;font-size:.92rem;font-weight:700}
+  #coach-dashboard{padding-top:74px}
 }

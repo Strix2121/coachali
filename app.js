@@ -1752,3 +1752,17 @@ async function ensureExImages(names) {
     try { localStorage.setItem('cp_eximg_v1', JSON.stringify(exImgs)); } catch (e) {}
     return true;
 }
+
+
+// ---- قائمة الهيدر (همبرغر) على الموبايل ----
+window.toggleNavMenu = (force) => {
+    const n = document.getElementById('main-navbar');
+    const open = typeof force === 'boolean' ? force : !n.classList.contains('menu-open');
+    n.classList.toggle('menu-open', open);
+    document.getElementById('nav-toggle').setAttribute('aria-expanded', String(open));
+};
+document.addEventListener('click', e => {
+    const n = document.getElementById('main-navbar');
+    if (!n.classList.contains('menu-open')) return;
+    if (!n.contains(e.target) || e.target.closest('.nav-links a, .nav-links button, .user-nav button')) toggleNavMenu(false);
+});

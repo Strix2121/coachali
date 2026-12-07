@@ -7,7 +7,7 @@
     <meta name="description" content="منصة تدريب شخصي: برامج تمارين، متابعة تغذية، وإحصائيات تقدم لكل متدرب">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22a%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%235b4de0%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%238b5cf6%22/%3E%3Cstop offset=%221%22 stop-color=%22%2319b6c8%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff0a0%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9d2e%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x=%222%22 y=%222%22 width=%2260%22 height=%2260%22 rx=%2218%22 fill=%22url%28%23a%29%22/%3E%3Cg fill=%22%23fff%22%3E%3Crect x=%226%22 y=%2225%22 width=%225%22 height=%2214%22 rx=%222.2%22/%3E%3Crect x=%2212%22 y=%2220%22 width=%226%22 height=%2224%22 rx=%222.6%22/%3E%3Crect x=%2218%22 y=%2229.5%22 width=%2228%22 height=%225%22 rx=%222.5%22/%3E%3Crect x=%2246%22 y=%2220%22 width=%226%22 height=%2224%22 rx=%222.6%22/%3E%3Crect x=%2253%22 y=%2225%22 width=%225%22 height=%2214%22 rx=%222.2%22/%3E%3C/g%3E%3Cpath d=%22M37 7 21 36h10l-5 21 19-31H34.5L41 7z%22 fill=%22url%28%23b%29%22 stroke=%22%234b3fd1%22 stroke-width=%222.6%22 stroke-linejoin=%22round%22 paint-order=%22stroke%22/%3E%3C/svg%3E">
     <title>كوتش برو | منصة التدريب الشخصي والمتابعة الذكية</title>
-    <link rel="stylesheet" href="style.css?v=15">
+    <link rel="stylesheet" href="style.css?v=16">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -189,12 +189,22 @@
                     </form>
                 </div>
                 <div class="calc-result">
-                    <h3>الاحتياج اليومي المقدر</h3>
-                    <div class="res-calories"><span id="res-cal">0</span> سعرة</div>
-                    <div class="macros-grid">
-                        <div class="macro-item"><span>بروتين</span><strong id="res-pro">0 غ</strong></div>
-                        <div class="macro-item"><span>كارب</span><strong id="res-carb">0 غ</strong></div>
-                        <div class="macro-item"><span>دهون</span><strong id="res-fat">0 غ</strong></div>
+                    <div class="cr-top"><h3>الاحتياج اليومي المقدر</h3><span class="cr-goal" id="res-goal"></span></div>
+                    <div class="cr-body">
+                        <div class="donut">
+                            <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="d-track" cx="50" cy="50" r="40" pathLength="100"/><circle class="d-seg d-c" cx="50" cy="50" r="40" pathLength="100"/><circle class="d-seg d-p" cx="50" cy="50" r="40" pathLength="100"/><circle class="d-seg d-f" cx="50" cy="50" r="40" pathLength="100"/></svg>
+                            <div class="d-center"><strong id="res-cal">0</strong><small>سعرة / يوم</small></div>
+                        </div>
+                        <div class="legend">
+                            <div class="lg lg-p"><i></i><span>بروتين</span><strong id="res-pro">0 غ</strong><em id="res-pro-pct"></em></div>
+                            <div class="lg lg-c"><i></i><span>كارب</span><strong id="res-carb">0 غ</strong><em id="res-carb-pct"></em></div>
+                            <div class="lg lg-f"><i></i><span>دهون</span><strong id="res-fat">0 غ</strong><em id="res-fat-pct"></em></div>
+                        </div>
+                    </div>
+                    <div class="cr-meta">
+                        <div><i class="fa-solid fa-heart-pulse"></i><strong id="res-bmr">—</strong><span>حرق أساسي</span></div>
+                        <div><i class="fa-solid fa-scale-balanced"></i><strong id="res-tdee">—</strong><span>سعرات الثبات</span></div>
+                        <div><i class="fa-solid fa-droplet"></i><strong id="res-water">—</strong><span>ماء يومي</span></div>
                     </div>
                 </div>
             </div>
@@ -441,6 +451,15 @@
 
             <!-- تبويب الإحصائيات والسجلات -->
             <div id="coach-stats-tab" class="tab-content">
+                <div class="dash-hero">
+                    <div class="dh-text"><h2>لوحة التحكم</h2><p>نظرة سريعة على أداء مشتركيك وأهم الإجراءات</p></div>
+                    <div class="dh-actions">
+                        <button onclick="openAddClientModal()"><i class="fa-solid fa-user-plus"></i><span>إضافة مشترك</span></button>
+                        <button onclick="document.querySelector('.coach-tabs .tab-btn:nth-child(3)').click()"><i class="fa-solid fa-bell"></i><span>الطلبات</span></button>
+                        <button onclick="document.querySelector('.coach-tabs .tab-btn:nth-child(2)').click()"><i class="fa-solid fa-users"></i><span>المشتركون</span></button>
+                        <button onclick="openLibrary()"><i class="fa-solid fa-book-open"></i><span>المكتبة</span></button>
+                    </div>
+                </div>
                 <div id="idle-alert"></div>
                 <div class="stats-grid">
                     <div class="stat-card">
@@ -449,7 +468,7 @@
                         <p class="stat-number" id="stat-total-clients">0</p>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon"><i class="fa-solid fa-fire"></i></div>
+                        <div class="stat-icon stat-ring"><i class="fa-solid fa-fire"></i></div>
                         <h3>متوسط الالتزام</h3>
                         <p class="stat-number" id="stat-compliance">0%</p>
                     </div>
@@ -666,6 +685,6 @@
         </div>
     </div>
 
-    <script type="module" src="app.js?v=8"></script>
+    <script type="module" src="app.js?v=9"></script>
 </body>
 </html>

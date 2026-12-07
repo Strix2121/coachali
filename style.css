@@ -960,3 +960,83 @@ html{scroll-padding-top:84px}
   .logo-text b{font-size:1.1rem}
   .logo-text small{font-size:.45rem;letter-spacing:2px}
 }
+
+/* ==========================================================
+   v16: حاسبة السعرات (دائرة الماكروز) + لوحة المدرب
+   ========================================================== */
+#calculator .calc-container{grid-template-columns:1fr 1.05fr;align-items:stretch;max-width:1040px}
+#calculator .calc-result{display:flex;flex-direction:column;justify-content:space-between;gap:1.1rem;padding:1.6rem 1.4rem;text-align:start;border-radius:28px;background:radial-gradient(90% 70% at 85% 0,rgba(124,108,255,.3),transparent 70%),radial-gradient(70% 60% at 0 100%,rgba(25,227,192,.12),transparent 70%),var(--bg-elevated);border:1px solid rgba(255,255,255,.08)}
+.cr-top{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.cr-top h3{font-size:1rem;font-weight:800;color:var(--text-muted)}
+.cr-goal{font-size:.74rem;font-weight:800;padding:.25rem .75rem;border-radius:999px;background:rgba(124,108,255,.18);color:#c7bfff}
+.cr-goal:empty{display:none}
+.cr-body{display:flex;flex-direction:column;align-items:center;gap:1.3rem}
+.donut{position:relative;width:200px;height:200px;flex:none;filter:drop-shadow(0 14px 30px rgba(124,108,255,.35))}
+.donut svg{width:100%;height:100%;transform:rotate(-90deg)}
+.d-track,.d-seg{fill:none;stroke-width:9}
+.d-track{stroke:rgba(255,255,255,.07)}
+.d-seg{stroke-linecap:round;stroke-dasharray:0 100;transition:stroke-dasharray .8s cubic-bezier(.2,.8,.2,1),stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1)}
+.d-p{stroke:#19e3c0}.d-c{stroke:#8b7dff}.d-f{stroke:#ffb84d}
+.d-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.d-center strong{font-size:2.5rem;font-weight:900;line-height:1;background:linear-gradient(135deg,#fff,#b9b0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.d-center small{margin-top:.35rem;font-size:.78rem;font-weight:700;color:var(--text-muted)}
+.legend{display:grid;gap:.5rem;width:100%}
+.lg{display:grid;grid-template-columns:12px 1fr auto 46px;align-items:center;gap:.6rem;padding:.6rem .8rem;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.05)}
+.lg i{width:12px;height:12px;border-radius:50%}
+.lg-p i{background:#19e3c0;box-shadow:0 0 12px #19e3c066}.lg-c i{background:#8b7dff;box-shadow:0 0 12px #8b7dff66}.lg-f i{background:#ffb84d;box-shadow:0 0 12px #ffb84d66}
+.lg span{font-size:.86rem;font-weight:700;color:var(--text-muted)}
+.lg strong{font-size:1rem;font-weight:900}
+.lg em{font-style:normal;font-size:.78rem;font-weight:800;text-align:end;color:var(--text-muted)}
+.cr-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.cr-meta>div{display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.7rem .3rem;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.05);text-align:center}
+.cr-meta i{font-size:.95rem;color:#a99dff}
+.cr-meta strong{font-size:1rem;font-weight:900}
+.cr-meta span{font-size:.64rem;font-weight:700;color:var(--text-muted)}
+@media (max-width:768px){
+  #calculator .calc-container{grid-template-columns:1fr}
+  #calculator .calc-result{padding:1.2rem 1rem;border-radius:24px;gap:1rem}
+  .cr-body{flex-direction:row;align-items:center;gap:.9rem}
+  .donut{width:142px;height:142px}
+  .d-center strong{font-size:1.75rem}
+  .d-center small{font-size:.62rem}
+  .legend{gap:.4rem}
+  .lg{grid-template-columns:10px 1fr auto;gap:.45rem;padding:.5rem .6rem}
+  .lg span{font-size:.74rem}
+  .lg strong{font-size:.88rem}
+  .lg em{grid-column:2/-1;text-align:start;font-size:.66rem;margin-top:-.35rem}
+  .lg i{grid-row:1/3;width:10px;height:10px;align-self:center}
+}
+@media (max-width:380px){.cr-body{flex-direction:column}.donut{width:170px;height:170px}.d-center strong{font-size:2.1rem}}
+
+/* ---------- لوحة المدرب ---------- */
+.dash-hero{display:flex;align-items:center;justify-content:space-between;gap:1rem 1.4rem;flex-wrap:wrap;margin-bottom:1.2rem;padding:1.3rem 1.5rem;border-radius:28px;background:radial-gradient(80% 120% at 100% 0,rgba(124,108,255,.35),transparent 65%),radial-gradient(60% 100% at 0 100%,rgba(25,227,192,.14),transparent 70%),var(--bg-elevated);border:1px solid rgba(255,255,255,.08)}
+.dh-text h2{font-size:1.5rem;font-weight:900}
+.dh-text p{margin-top:.2rem;font-size:.9rem;color:var(--text-muted)}
+.dh-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+.dh-actions button{display:flex;align-items:center;gap:.5rem;min-height:46px;padding:.6rem 1.05rem;border-radius:15px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:#fff;font:inherit;font-size:.88rem;font-weight:800;cursor:pointer;transition:.25s}
+.dh-actions button i{color:#a99dff}
+.dh-actions button:hover{background:var(--primary);border-color:transparent;transform:translateY(-2px)}
+.dh-actions button:hover i{color:#fff}
+#coach-stats-tab .stats-grid{gap:1rem;margin-bottom:.5rem}
+#coach-stats-tab .stat-card{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"ic num" "ic lbl";column-gap:1rem;align-items:center;padding:1.15rem 1.3rem;border-radius:24px;position:relative;overflow:hidden}
+#coach-stats-tab .stat-card::after{content:"";position:absolute;inset-inline:0;top:0;height:3px;background:linear-gradient(90deg,var(--primary),var(--teal));opacity:.8}
+#coach-stats-tab .stat-icon{grid-area:ic;width:54px;height:54px;margin:0;border-radius:18px;font-size:1.25rem}
+#coach-stats-tab .stat-number{grid-area:num;font-size:2.1rem;font-weight:900;line-height:1.1;align-self:end}
+#coach-stats-tab .stat-card h3{grid-area:lbl;font-size:.82rem;color:var(--text-muted);font-weight:700;align-self:start;margin-top:.15rem}
+.stat-ring{position:relative;background:conic-gradient(var(--teal) calc(var(--p,0)*1%),rgba(255,255,255,.1) 0)!important;color:#fff}
+.stat-ring::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#14141f}
+.stat-ring i{position:relative}
+#coach-stats-tab>h3{font-size:1.1rem;font-weight:900;display:flex;align-items:center;gap:.5rem}
+#coach-stats-tab>h3::before{content:"";width:4px;height:1.1em;border-radius:3px;background:linear-gradient(var(--primary),var(--teal))}
+@media (max-width:767px){
+  .dash-hero{padding:1.1rem;border-radius:24px}
+  .dh-text h2{font-size:1.25rem}
+  .dh-text p{font-size:.8rem}
+  .dh-actions{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:.5rem}
+  .dh-actions button{justify-content:center;padding:.55rem .4rem;font-size:.82rem}
+  #coach-stats-tab .stat-card{grid-template-columns:1fr;grid-template-areas:"ic" "num" "lbl";justify-items:center;text-align:center;padding:.85rem .3rem}
+  #coach-stats-tab .stat-icon{width:44px;height:44px;border-radius:15px;font-size:1.05rem;margin-bottom:.35rem}
+  #coach-stats-tab .stat-number{font-size:1.5rem;align-self:auto}
+  #coach-stats-tab .stat-card h3{font-size:.66rem;line-height:1.35}
+  #coach-stats-tab .stats-grid{gap:.5rem}
+}

@@ -95,6 +95,24 @@ window.openJoinModal = (pkg) => {
 
 // --- حاسبة السعرات في الصفحة الرئيسية ---
 window.calculateCalories = (e) => { e.preventDefault(); calcCalories(true); };
+window.paintCalc = (o) => {
+    const g = id => document.getElementById(id);
+    let start = 0;
+    [['d-p', o ? o.p : 0], ['d-c', o ? o.c : 0], ['d-f', o ? o.f : 0]].forEach(([cls, v]) => {
+        const el = document.querySelector('.donut .' + cls);
+        const len = v > 0 ? Math.max(0.01, v - 5.6) : 0;
+        el.style.strokeDasharray = `${len} ${100 - len}`;
+        el.style.strokeDashoffset = -(start + 2.8);
+        start += v;
+    });
+    g('res-pro-pct').textContent = o ? o.p + '%' : '';
+    g('res-carb-pct').textContent = o ? o.c + '%' : '';
+    g('res-fat-pct').textContent = o ? o.f + '%' : '';
+    g('res-bmr').textContent = o ? o.bmr.toLocaleString('en-US') : '—';
+    g('res-tdee').textContent = o ? o.tdee.toLocaleString('en-US') : '—';
+    g('res-water').textContent = o ? o.water + ' ل' : '—';
+    g('res-goal').textContent = o ? ({ cut: 'تنشيف', maintain: 'ثبات', bulk: 'تضخيم' })[o.goal] : '';
+};
 window.calcCalories = (explicit) => {
     const val = (id, lo, hi) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) && v >= lo && v <= hi ? v : NaN; };
     const w = val('calc-weight', 30, 300), ht = val('calc-height', 120, 230), age = val('calc-age', 12, 90);
@@ -102,7 +120,7 @@ window.calcCalories = (explicit) => {
     const hint = document.getElementById('calc-hint');
     const touched = ['calc-weight', 'calc-height', 'calc-age'].some(id => document.getElementById(id).value !== '');
     const bad = [isNaN(w) && 'الوزن (30–300 كغ)', isNaN(ht) && 'الطول (120–230 سم)', isNaN(age) && 'العمر (12–90 سنة)'].filter(Boolean);
-    if (bad.length) { set('—', '—', '—', '—'); hint.textContent = (explicit || touched) ? `أدخل قيماً صحيحة: ${bad.join('، ')}` : ''; return; }
+    if (bad.length) { set('—', '—', '—', '—'); paintCalc(null); hint.textContent = (explicit || touched) ? `أدخل قيماً صحيحة: ${bad.join('، ')}` : ''; return; }
     hint.textContent = '';
     const female = document.getElementById('calc-gender').value === 'female', goal = document.getElementById('calc-goal').value;
     const bmr = 10 * w + 6.25 * ht - 5 * age + (female ? -161 : 5);
@@ -112,7 +130,9 @@ window.calcCalories = (explicit) => {
     kcal = Math.round(Math.max(kcal, female ? 1200 : 1500));
     const protein = Math.round(w * 2), fat = Math.round(kcal * 0.25 / 9), carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
     set(kcal, `${protein} غ`, `${carbs} غ`, `${fat} غ`);
-    const rc = document.querySelector('.res-calories'); rc.classList.remove('bump'); void rc.offsetWidth; rc.classList.add('bump');
+    const pP = Math.round(protein * 4 / kcal * 100), pF = Math.round(fat * 9 / kcal * 100);
+    paintCalc({ bmr: Math.round(bmr), tdee: Math.round(bmr * 1.55), water: (w * 0.035).toFixed(1), p: pP, c: Math.max(0, 100 - pP - pF), f: pF, goal });
+    const rc = document.querySelector('.donut'); rc.classList.remove('bump'); void rc.offsetWidth; rc.classList.add('bump');
 };
 
 window.submitJoinRequest = async (e) => {
@@ -557,6 +577,7 @@ async function loadCoachDashboard() {
         return trainees.length ? Math.round(active.size / trainees.length * 100) + "%" : "0%";
     })();
     document.getElementById('stat-total-logs').textContent = logs.length;
+    { const ring = document.getElementById('stat-compliance').closest('.stat-card'); if (ring) ring.style.setProperty('--p', parseInt(document.getElementById('stat-compliance').textContent) || 0); }
     document.getElementById('req-count-badge').textContent = requests.length;
     renderCoachProgress(trainees, logs);
 

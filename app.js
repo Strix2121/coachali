@@ -1117,13 +1117,15 @@ window.renderLogs = () => {
 // ========================================================
 // إعدادات المدرب: الهوية، كلمة المرور، تنبيه الخاملين، أهداف افتراضية
 // ========================================================
-let SETTINGS = { siteName: 'كوتش برو', logoIcon: 'fa-bolt', coachName: '', idleDays: 7, defaults: {} };
-const LOGO_ICONS = ['fa-bolt', 'fa-dumbbell', 'fa-heart-pulse', 'fa-fire', 'fa-trophy', 'fa-medal', 'fa-person-running', 'fa-crown'];
+let SETTINGS = { siteName: 'كوتش برو', logoIcon: 'brand', coachName: '', idleDays: 7, defaults: {} };
+const LOGO_ICONS = ['brand', 'fa-dumbbell', 'fa-heart-pulse', 'fa-fire', 'fa-trophy', 'fa-medal', 'fa-person-running', 'fa-crown'];
 
 function applySettings() {
     const st = SETTINGS;
     document.title = `${st.siteName} | منصة التدريب الشخصي والمتابعة الذكية`;
-    document.querySelectorAll('.logo').forEach(l => l.innerHTML = `<i class="fa-solid ${esc(st.logoIcon)}"></i> <span>${esc(st.siteName)}</span>`);
+    document.querySelectorAll('.logo').forEach(l => l.innerHTML = (!st.logoIcon || st.logoIcon === 'brand' || st.logoIcon === 'fa-bolt')
+        ? `<svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#cp-logo"/></svg><span class="logo-text"><b>${(([w, ...r]) => r.length ? `${esc(w)} <em>${esc(r.join(' '))}</em>` : `<em>${esc(w)}</em>`)(String(st.siteName).split(' '))}</b><small>TRAIN • TRACK • WIN</small></span>`
+        : `<i class="fa-solid ${esc(st.logoIcon)}"></i> <span>${esc(st.siteName)}</span>`);
     document.querySelectorAll('.site-name').forEach(e => e.textContent = st.siteName);
     DEF_T = { ...DEF_T0, ...(st.defaults || {}) };
 }
@@ -1136,7 +1138,7 @@ async function loadSettings() {
 }
 function renderLogoPicker() {
     document.getElementById('logo-picker').innerHTML = LOGO_ICONS.map(ic =>
-        `<button class="logo-opt ${ic === SETTINGS.logoIcon ? 'active' : ''}" onclick="pickLogo('${ic}')"><i class="fa-solid ${ic}"></i></button>`).join('');
+        `<button class="logo-opt ${ic === SETTINGS.logoIcon || (ic === 'brand' && SETTINGS.logoIcon === 'fa-bolt') ? 'active' : ''}" onclick="pickLogo('${ic}')">${ic === 'brand' ? '<svg viewBox="0 0 64 64" style="width:34px;height:34px" aria-hidden="true"><use href="#cp-logo"/></svg>' : `<i class="fa-solid ${ic}"></i>`}</button>`).join('');
 }
 window.pickLogo = (ic) => { SETTINGS.logoIcon = ic; renderLogoPicker(); applySettings(); };
 function fillSettingsForm() {

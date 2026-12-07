@@ -941,3 +941,22 @@ html{scroll-padding-top:84px}
   .c2{top:40%;inset-inline-end:-1%}
   .c3{bottom:6%;inset-inline-start:0}
 }
+
+/* ==========================================================
+   v15: الشعار الجديد (علامة دمبل + صاعقة وكلمة مميزة)
+   ========================================================== */
+.logo{gap:.65rem}
+.logo-mark{width:44px;height:44px;flex:none;display:block;filter:drop-shadow(0 8px 16px rgba(124,108,255,.55));transition:transform .35s var(--ease,ease)}
+.logo:hover .logo-mark{transform:rotate(-8deg) scale(1.06)}
+.logo .logo-text{display:flex;flex-direction:column;line-height:1.05;background:none;-webkit-background-clip:initial;background-clip:initial;color:#fff}
+.logo-text b{font-size:1.3rem;font-weight:900;letter-spacing:-.2px}
+.logo-text b em{font-style:normal;background:linear-gradient(90deg,#9b8cff,#19e3c0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo-text small{margin-top:4px;direction:ltr;text-align:start;font-size:.5rem;font-weight:800;letter-spacing:2.4px;color:var(--text-muted);white-space:nowrap}
+.t-logo,.ph-logo{background:none;box-shadow:none;padding:0}
+.t-logo svg,.ph-logo svg{display:block;width:100%;height:100%;filter:drop-shadow(0 6px 12px rgba(124,108,255,.5))}
+.logo-opt svg{display:block;margin:auto}
+@media (max-width:768px){
+  .logo-mark{width:38px;height:38px}
+  .logo-text b{font-size:1.1rem}
+  .logo-text small{font-size:.45rem;letter-spacing:2px}
+}

@@ -1,8 +1,6 @@
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, reauthenticateWithCredential, EmailAuthProvider, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { 
-    getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, orderBy, where, deleteField 
+    getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, orderBy, where 
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 // ========================================================
@@ -19,18 +17,6 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
-const auth = getAuth(app);
-const MAIL = '@coachpro.app';
-const emailOf = (id) => `${String(id).trim().toLowerCase()}${MAIL}`;
-const idOf = (u) => (u.email || '').split('@')[0];
-let secondaryAuth = null;
-// إنشاء حساب دخول جديد دون تسجيل خروج المدرب (نسخة ثانوية من التطبيق)
-async function createAuthUser(id, pass) {
-    if (!secondaryAuth) secondaryAuth = getAuth(initializeApp(firebaseConfig, 'secondary'));
-    try { await createUserWithEmailAndPassword(secondaryAuth, emailOf(id), pass); }
-    finally { await signOut(secondaryAuth).catch(() => {}); }
-}
-const copyCreds = (id, pass) => { try { navigator.clipboard.writeText(`رقم الاشتراك: ${id}\nكلمة المرور: ${pass}`); } catch (e) {} };
 const FIREBASE_READY = !firebaseConfig.apiKey.includes("ضع");
 
 // حماية من حقن HTML في النصوص القادمة من المستخدمين
@@ -56,7 +42,32 @@ let restTotal = 90;
 // ========================================================
 // تهيئة البيانات الأساسية في السحابة عند أول تشغيل
 // ========================================================
-async function initDefaultDatabase() {}  // لا بذر للبيانات: الحسابات تُنشأ من Firebase Authentication
+async function initDefaultDatabase() {
+    try {
+        const coachSnap = await getDoc(doc(db, "users", "100"));
+        if (!coachSnap.exists()) {
+            await setDoc(doc(db, "users", "100"), { id: "100", pass: "123", name: "الكابتن عبد الله", role: "coach" });
+            await setDoc(doc(db, "users", "101"), { id: "101", pass: "123", name: "أحمد محمد", role: "trainee", goal: "تضخيم عضلي صافي", compliance: "95%" });
+
+            await setDoc(doc(db, "programs", "101"), {
+                days: {
+                    "اليوم 1: دفع (صدر وأكتاف)": [
+                        { name: "بنش برس مستوي بالبار", sets: 4, reps: "8 - 10", restSec: 120, notes: "تحكم بالنزول لمدة 3 ثواني" },
+                        { name: "تجميع دمبل عالي", sets: 3, reps: "10 - 12", restSec: 90, notes: "مدى حركي كامل وعصر في الأعلى" },
+                        { name: "رفرفة جانبي بالدمبل", sets: 4, reps: "12 - 15", restSec: 60, notes: "بدون مرجحة الجسم" },
+                        { name: "ترايسبس دفع بالحبل", sets: 3, reps: "12", restSec: 60, notes: "تثبيت المرفقين بجانب الجسم" }
+                    ],
+                    "اليوم 2: سحب (ظهر وبايسبس)": [
+                        { name: "سحب عالي أمامي واسع", sets: 4, reps: "10 - 12", restSec: 90, notes: "اسحب بالمرفقين للأسفل" },
+                        { name: "تجديف بالبار المنحني", sets: 4, reps: "8 - 10", restSec: 120, notes: "حافظ على استقامة الظهر" }
+                    ]
+                }
+            });
+        }
+    } catch (error) {
+        console.warn("يرجى التأكد من وضع مفاتيح firebaseConfig الصحيحة:", error);
+    }
+}
 if (FIREBASE_READY) initDefaultDatabase();
 
 let toastTimer;
@@ -84,6 +95,24 @@ window.openJoinModal = (pkg) => {
 
 // --- حاسبة السعرات في الصفحة الرئيسية ---
 window.calculateCalories = (e) => { e.preventDefault(); calcCalories(true); };
+window.paintCalc = (o) => {
+    const g = id => document.getElementById(id);
+    let start = 0;
+    [['d-p', o ? o.p : 0], ['d-c', o ? o.c : 0], ['d-f', o ? o.f : 0]].forEach(([cls, v]) => {
+        const el = document.querySelector('.donut .' + cls);
+        const len = v > 0 ? Math.max(0.01, v - 5.6) : 0;
+        el.style.strokeDasharray = `${len} ${100 - len}`;
+        el.style.strokeDashoffset = -(start + 2.8);
+        start += v;
+    });
+    g('res-pro-pct').textContent = o ? o.p + '%' : '';
+    g('res-carb-pct').textContent = o ? o.c + '%' : '';
+    g('res-fat-pct').textContent = o ? o.f + '%' : '';
+    g('res-bmr').textContent = o ? o.bmr.toLocaleString('en-US') : '—';
+    g('res-tdee').textContent = o ? o.tdee.toLocaleString('en-US') : '—';
+    g('res-water').textContent = o ? o.water + ' ل' : '—';
+    g('res-goal').textContent = o ? ({ cut: 'تنشيف', maintain: 'ثبات', bulk: 'تضخيم' })[o.goal] : '';
+};
 window.calcCalories = (explicit) => {
     const val = (id, lo, hi) => { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) && v >= lo && v <= hi ? v : NaN; };
     const w = val('calc-weight', 30, 300), ht = val('calc-height', 120, 230), age = val('calc-age', 12, 90);
@@ -91,7 +120,7 @@ window.calcCalories = (explicit) => {
     const hint = document.getElementById('calc-hint');
     const touched = ['calc-weight', 'calc-height', 'calc-age'].some(id => document.getElementById(id).value !== '');
     const bad = [isNaN(w) && 'الوزن (30–300 كغ)', isNaN(ht) && 'الطول (120–230 سم)', isNaN(age) && 'العمر (12–90 سنة)'].filter(Boolean);
-    if (bad.length) { set('—', '—', '—', '—'); hint.textContent = (explicit || touched) ? `أدخل قيماً صحيحة: ${bad.join('، ')}` : ''; return; }
+    if (bad.length) { set('—', '—', '—', '—'); paintCalc(null); hint.textContent = (explicit || touched) ? `أدخل قيماً صحيحة: ${bad.join('، ')}` : ''; return; }
     hint.textContent = '';
     const female = document.getElementById('calc-gender').value === 'female', goal = document.getElementById('calc-goal').value;
     const bmr = 10 * w + 6.25 * ht - 5 * age + (female ? -161 : 5);
@@ -101,7 +130,9 @@ window.calcCalories = (explicit) => {
     kcal = Math.round(Math.max(kcal, female ? 1200 : 1500));
     const protein = Math.round(w * 2), fat = Math.round(kcal * 0.25 / 9), carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
     set(kcal, `${protein} غ`, `${carbs} غ`, `${fat} غ`);
-    const rc = document.querySelector('.res-calories'); rc.classList.remove('bump'); void rc.offsetWidth; rc.classList.add('bump');
+    const pP = Math.round(protein * 4 / kcal * 100), pF = Math.round(fat * 9 / kcal * 100);
+    paintCalc({ bmr: Math.round(bmr), tdee: Math.round(bmr * 1.55), water: (w * 0.035).toFixed(1), p: pP, c: Math.max(0, 100 - pP - pF), f: pF, goal });
+    const rc = document.querySelector('.donut'); rc.classList.remove('bump'); void rc.offsetWidth; rc.classList.add('bump');
 };
 
 window.submitJoinRequest = async (e) => {
@@ -132,17 +163,25 @@ window.handleLogin = async (event) => {
 };
 const doLogin = async (event) => {
     event.preventDefault();
+    if (!FIREBASE_READY) return showErr("فايربيس غير مربوط بعد — ضع مفاتيح مشروعك في firebaseConfig داخل app.js");
     vClear(event.target);
-    const idInput = document.getElementById('sub-id').value.trim().toLowerCase();
-    const passInput = document.getElementById('sub-pass').value;
-    if (!idInput) return vErr('sub-id', 'أدخل رقم الاشتراك');
-    if (!passInput) return vErr('sub-pass', 'أدخل كلمة المرور');
+    if (!document.getElementById('sub-id').value.trim()) return vErr('sub-id', 'أدخل رقم الاشتراك');
+    if (!document.getElementById('sub-pass').value) return vErr('sub-pass', 'أدخل كلمة المرور');
+    const idInput = document.getElementById('sub-id').value.trim();
+    const passInput = document.getElementById('sub-pass').value.trim();
+
     try {
-        await signInWithEmailAndPassword(auth, emailOf(idInput), passInput);   // يكمل onAuthStateChanged الدخول
+        const userSnap = await getDoc(doc(db, "users", idInput));
+        if (!userSnap.exists() || userSnap.data().pass !== passInput) {
+            showErr("رقم الاشتراك أو كلمة المرور غير صحيحة!");
+            return;
+        }
+        currentUser = userSnap.data();
+        try { localStorage.setItem('cp_session', JSON.stringify({ id: currentUser.id, pass: currentUser.pass })); } catch (e) {}
         window.closeModal('login-modal');
+        setupAppView();
     } catch (err) {
-        const bad = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'];
-        showErr(bad.includes(err.code) ? "رقم الاشتراك أو كلمة المرور غير صحيحة!" : err.code === 'auth/too-many-requests' ? "محاولات كثيرة، حاول لاحقاً" : "خطأ في الاتصال: " + err.message);
+        showErr("خطأ في الاتصال بالسحابة: " + err.message);
     }
 };
 
@@ -159,15 +198,11 @@ function setupAppView() {
         document.getElementById('coach-dashboard').classList.remove('hidden');
         renderCoachDashboard();
     }
-    if (currentUser.mustChange) openModal('force-pass-modal');
-    refreshDeviceOwner();
+    if (currentUser.pass === '123') openModal('force-pass-modal');
 }
 
 window.logout = () => {
     try { localStorage.removeItem('cp_session'); } catch (e) {}
-    const fcmTk = localStorage.getItem('cp_fcm');
-    (fcmTk ? deleteDoc(doc(db, 'devices', fcmTk)).catch(() => {}) : Promise.resolve()).finally(() => signOut(auth).catch(() => {}));
-    localStorage.removeItem('cp_fcm');
     currentUser = null;
     flushSave();
     clearInterval(sessionClockInterval);
@@ -208,7 +243,10 @@ async function initTraineeApp() {
     try { await loadTraineeApp(); } catch (e) { showErr("تعذر تحميل برنامجك: " + e.message); }
 }
 async function loadTraineeApp() {
-    document.getElementById('t-coach').textContent = currentUser.coachName ? `مدربك: ${currentUser.coachName}` : '';
+    try {
+        const cs = await getDoc(doc(db, "users", currentUser.coachId || '100'));
+        document.getElementById('t-coach').textContent = cs.exists() ? `مدربك: ${cs.data().name}` : '';
+    } catch (e) {}
     document.getElementById('t-date').textContent = new Date().toLocaleDateString('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
     const progSnap = await getDoc(doc(db, "programs", currentUser.id));
     currentUserProgram = progSnap.exists() ? (progSnap.data().days || {}) : {};
@@ -439,7 +477,10 @@ window.finishWorkout = async () => {
         });
 
         // 2. تحديث الأوزان السابقة للمقارنة في المرة القادمة
-        await setDoc(doc(db, "programs", currentUser.id), { lastWeights: updatedLastWeights }, { merge: true });
+        await setDoc(doc(db, "programs", currentUser.id), {
+            days: currentUserProgram,
+            lastWeights: updatedLastWeights
+        });
 
         previousPerformance = updatedLastWeights;
         document.getElementById('trainee-session-note').value = '';
@@ -536,6 +577,7 @@ async function loadCoachDashboard() {
         return trainees.length ? Math.round(active.size / trainees.length * 100) + "%" : "0%";
     })();
     document.getElementById('stat-total-logs').textContent = logs.length;
+    { const ring = document.getElementById('stat-compliance').closest('.stat-card'); if (ring) ring.style.setProperty('--p', parseInt(document.getElementById('stat-compliance').textContent) || 0); }
     document.getElementById('req-count-badge').textContent = requests.length;
     renderCoachProgress(trainees, logs);
 
@@ -570,28 +612,25 @@ window.switchCoachTab = (tabName, btn) => {
 window.handleAddClient = async (e) => {
     e.preventDefault();
     const name = document.getElementById('new-client-name').value.trim();
-    const id = document.getElementById('new-client-id').value.trim().toLowerCase();
+    const id = document.getElementById('new-client-id').value.trim();
     const pass = document.getElementById('new-client-pass').value.trim();
     const goal = document.getElementById('new-client-goal').value.trim();
     vClear(e.target);
     if (name.length < 2) return vErr('new-client-name', 'أدخل اسم المتدرب (حرفان على الأقل)');
-    if (!/^[a-z0-9-]{2,12}$/.test(id)) return vErr('new-client-id', 'رقم الاشتراك: من 2 إلى 12 حرفاً إنجليزياً صغيراً أو رقماً أو - بدون مسافات');
-    if (pass.length < 6) return vErr('new-client-pass', 'كلمة المرور 6 أحرف على الأقل (شرط Firebase)');
+    if (!/^[A-Za-z0-9_-]{2,12}$/.test(id)) return vErr('new-client-id', 'رقم الاشتراك: من 2 إلى 12 حرفاً أو رقماً بدون مسافات');
+    if (pass.length < 4 || pass === '123') return vErr('new-client-pass', 'اختر كلمة مرور من 4 أحرف على الأقل وغير شائعة');
     if (!goal) return vErr('new-client-goal', 'أدخل الهدف التدريبي');
 
     const checkSnap = await getDoc(doc(db, "users", id));
     if (checkSnap.exists()) return showErr("رقم الاشتراك مستخدم مسبقاً!");
 
-    try { await createAuthUser(id, pass); }
-    catch (err) { return showErr(err.code === 'auth/email-already-in-use' ? "هذا الرقم موجود في نظام الدخول مسبقاً (احذفه من Firebase Authentication أولاً)" : "تعذر إنشاء الحساب: " + err.message); }
-    copyCreds(id, pass);
-    await setDoc(doc(db, "users", id), { id, name, role: "trainee", coachId: currentUser.id, coachName: currentUser.name, mustChange: true, goal, gender: document.getElementById('new-client-gender').value, compliance: "100%" });
+    await setDoc(doc(db, "users", id), { id, pass, name, role: "trainee", coachId: currentUser.id, goal, gender: document.getElementById('new-client-gender').value, compliance: "100%" });
     await setDoc(doc(db, "programs", id), { days: { "اليوم 1: تدريب عام": [] }, lastWeights: {} });
 
     window.closeModal('add-client-modal');
     e.target.reset();
     renderCoachDashboard();
-    showToast(`تمت إضافة المشترك ${name} بنجاح! (نُسخت بيانات الدخول للحافظة)`);
+    showToast(`تمت إضافة المشترك ${name} بنجاح!`);
 };
 
 window.approveRequest = async (rid) => {
@@ -603,8 +642,7 @@ window.approveRequest = async (rid) => {
         do { newId = String(Math.floor(102 + Math.random() * 890)); }
         while ((await getDoc(doc(db, "users", newId))).exists());
         const pw = genPass();
-        await createAuthUser(newId, pw);
-        await setDoc(doc(db, "users", newId), { id: newId, mustChange: true, coachName: currentUser.name, name, role: "trainee", coachId: currentUser.id, goal, gender: gender || "", compliance: "جديد" });
+        await setDoc(doc(db, "users", newId), { id: newId, pass: pw, name, role: "trainee", coachId: currentUser.id, goal, gender: gender || "", compliance: "جديد" });
         await setDoc(doc(db, "programs", newId), { days: { "اليوم 1: تدريب تأسيسي": [] }, lastWeights: {} });
         await deleteDoc(doc(db, "joinRequests", rid));
         renderCoachDashboard();
@@ -719,6 +757,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') document.que
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && !m.classList.contains('no-dismiss')) m.classList.add('hidden'); }));
 window.addEventListener('scroll', () => document.getElementById('main-navbar').classList.toggle('scrolled', window.scrollY > 10), { passive: true });
 document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
     const c = e.target.closest?.('.card, .stat-card');
     if (!c) return;
     const r = c.getBoundingClientRect();
@@ -883,9 +922,8 @@ async function loadNutrition() {
     try {
         const snap = await getDoc(nutRef(currentUser.id, dayKey()));
         meals = snap.exists() ? (snap.data().meals || []) : [];
-        water = snap.exists() ? (snap.data().water || 0) : 0;
     } catch (e) { meals = []; }
-    renderNutrition(); renderWater();
+    renderNutrition();
 }
 const sumMeals = (list) => list.reduce((a, m) => ({ kcal: a.kcal + num(m.kcal), p: a.p + num(m.p), c: a.c + num(m.c), f: a.f + num(m.f) }), { kcal: 0, p: 0, c: 0, f: 0 });
 function renderNutrition() {
@@ -902,7 +940,7 @@ function renderNutrition() {
 async function saveMeals() {
     const s = sumMeals(meals);
     try {
-        await setDoc(nutRef(currentUser.id, dayKey()), { traineeId: currentUser.id, date: dayKey(), meals, water, kcal: Math.round(s.kcal), p: Math.round(s.p), c: Math.round(s.c), f: Math.round(s.f), updatedAt: Date.now() });
+        await setDoc(nutRef(currentUser.id, dayKey()), { traineeId: currentUser.id, date: dayKey(), meals, kcal: Math.round(s.kcal), p: Math.round(s.p), c: Math.round(s.c), f: Math.round(s.f), updatedAt: Date.now() });
     } catch (e) { showErr("تعذر الحفظ: " + e.message); }
 }
 window.addMeal = async (e) => {
@@ -1024,20 +1062,27 @@ function renderRoster() {
     document.getElementById('roster-count').textContent = `(${list.length} من ${rows.length})`;
     document.getElementById('clients-list').innerHTML = list.length ? list.map(({ u, st, status }) => {
         const [gl, gi, gc] = gInfo(u.gender), [sl, sc] = STATUS[status], t = getTargets(u);
-        return `<div class="roster-row">
-            <div class="avatar ${gc}">${esc(String(u.name || '?').trim().charAt(0))}</div>
-            <div class="rr-main"><strong>${esc(u.name)}</strong><span class="text-muted">#${esc(u.id)} · ${esc(u.goal)}</span></div>
-            <span class="gbadge ${gc}"><i class="fa-solid ${gi}"></i> ${gl}</span>
-            <span class="stchip ${sc}">${sl}</span>
-            <div class="rr-stat"><strong>${st.s7}<small>/${st.total}</small></strong><span>جلسات أسبوع / كلي</span></div>
-            <div class="rr-stat"><strong>${st.avg || '—'}</strong><span>سعرات / ${t.kcal}</span></div>
-            <div class="rr-stat"><strong>${ago(st.last)}</strong><span>آخر نشاط</span></div>
+        return `<div class="roster-row" data-st="${status}">
+            <div class="rr-head">
+                <div class="avatar ${gc}">${esc(String(u.name || '?').trim().charAt(0))}</div>
+                <div class="rr-main"><strong>${esc(u.name)}</strong><span class="text-muted">#${esc(u.id)} · ${esc(u.goal)}</span></div>
+                <span class="gbadge ${gc}"><i class="fa-solid ${gi}"></i> ${gl}</span>
+                <span class="stchip ${sc}">${sl}</span>
+            </div>
+            <div class="rr-kpis">
+                <div class="rr-stat"><strong>${st.s7}<small>/${st.total}</small></strong><span>جلسات أسبوع / كلي</span></div>
+                <div class="rr-stat"><strong>${st.avg || '—'}</strong><span>سعرات / ${t.kcal}</span><i class="kbar"><b style="width:${Math.min(100, Math.round((st.avg || 0) / (t.kcal || 1) * 100))}%"></b></i></div>
+                <div class="rr-stat"><strong>${ago(st.last)}</strong><span>آخر نشاط</span></div>
+            </div>
             <div class="rr-actions" data-id="${esc(u.id)}" data-name="${esc(u.name)}">
-                <button class="btn-primary btn-sm" onclick="openProgramEditor(this.parentNode.dataset.id, this.parentNode.dataset.name)"><i class="fa-solid fa-pen-to-square"></i> البرنامج</button>
-                <button class="btn-secondary btn-sm" title="تبديل الجنس" onclick="cycleGender(this.parentNode.dataset.id)"><i class="fa-solid fa-venus-mars"></i></button>
-                <button class="btn-secondary btn-sm" title="نسخ بيانات الدخول" onclick="copyLogin(this.parentNode.dataset.id)"><i class="fa-regular fa-copy"></i></button>
-                <button class="btn-secondary btn-sm" title="تغيير كلمة المرور" onclick="resetPass(this.parentNode.dataset.id)"><i class="fa-solid fa-key"></i></button>
-                <button class="btn-danger btn-sm" title="حذف المشترك" onclick="deleteTrainee(this.parentNode.dataset.id)"><i class="fa-solid fa-trash"></i></button>
+                <button class="btn-primary btn-sm rr-prog" onclick="openProgramEditor(this.parentNode.dataset.id, this.parentNode.dataset.name)"><i class="fa-solid fa-pen-to-square"></i> البرنامج</button>
+                <button class="btn-secondary btn-sm rr-more-btn" aria-label="المزيد من الإجراءات" onclick="this.closest('.roster-row').classList.toggle('menu-open')"><i class="fa-solid fa-ellipsis"></i></button>
+                <div class="rr-menu" data-id="${esc(u.id)}" data-name="${esc(u.name)}">
+                    <button class="btn-secondary btn-sm" title="تبديل الجنس" onclick="cycleGender(this.parentNode.dataset.id)"><i class="fa-solid fa-venus-mars"></i><span class="lbl">تبديل الجنس</span></button>
+                    <button class="btn-secondary btn-sm" title="نسخ بيانات الدخول" onclick="copyLogin(this.parentNode.dataset.id)"><i class="fa-regular fa-copy"></i><span class="lbl">نسخ بيانات الدخول</span></button>
+                    <button class="btn-secondary btn-sm" title="تغيير كلمة المرور" onclick="resetPass(this.parentNode.dataset.id)"><i class="fa-solid fa-key"></i><span class="lbl">كلمة المرور</span></button>
+                    <button class="btn-danger btn-sm" title="حذف المشترك" onclick="deleteTrainee(this.parentNode.dataset.id)"><i class="fa-solid fa-trash"></i><span class="lbl">حذف</span></button>
+                </div>
             </div></div>`;
     }).join('') : '<div class="empty-state"><i class="fa-solid fa-user-slash"></i><p>لا يوجد مشتركون مطابقون للفلتر</p></div>';
 }
@@ -1050,19 +1095,15 @@ window.cycleGender = async (id) => {
 };
 window.copyLogin = async (id) => {
     const u = findT(id); if (!u) return;
-    try { await navigator.clipboard.writeText(`رقم الاشتراك: ${u.id}\nالموقع: ${location.origin}${location.pathname}`); showToast(`نُسخ رقم ${u.name} ورابط الموقع (كلمة المرور لا تُخزَّن في النظام)`); }
+    try { await navigator.clipboard.writeText(`رقم الاشتراك: ${u.id}\nكلمة المرور: ${u.pass}`); showToast(`تم نسخ بيانات دخول ${u.name}`); }
     catch (e) { showErr("تعذر النسخ"); }
 };
 window.resetPass = async (id) => {
     const u = findT(id); if (!u) return;
-    if (!confirm(`إعادة إنشاء حساب دخول «${u.name}» بكلمة مرور جديدة؟\nيجب أولاً حذف المستخدم ${emailOf(id)} من Firebase Authentication (لا يمكن تغيير كلمة مرور الغير من الموقع).`)) return;
-    const pw = genPass();
-    try {
-        await createAuthUser(id, pw);
-        await setDoc(doc(db, "users", id), { mustChange: true }, { merge: true });
-        copyCreds(id, pw);
-        showToast(`كلمة المرور الجديدة لـ ${u.name}: ${pw} (نُسخت للحافظة)`);
-    } catch (e) { showErr(e.code === 'auth/email-already-in-use' ? "احذف المستخدم من Firebase Authentication أولاً ثم أعد المحاولة" : "تعذر: " + e.message); }
+    const p = (window.prompt(`كلمة المرور الجديدة لـ ${u.name}:`, '') || '').trim();
+    if (!p) return;
+    try { await setDoc(doc(db, "users", id), { pass: p }, { merge: true }); u.pass = p; showToast("تم تغيير كلمة المرور"); }
+    catch (e) { showErr("تعذر التغيير: " + e.message); }
 };
 window.deleteTrainee = async (id) => {
     const u = findT(id); if (!u) return;
@@ -1097,13 +1138,15 @@ window.renderLogs = () => {
 // ========================================================
 // إعدادات المدرب: الهوية، كلمة المرور، تنبيه الخاملين، أهداف افتراضية
 // ========================================================
-let SETTINGS = { siteName: 'كوتش برو', logoIcon: 'fa-bolt', coachName: '', idleDays: 7, defaults: {} };
-const LOGO_ICONS = ['fa-bolt', 'fa-dumbbell', 'fa-heart-pulse', 'fa-fire', 'fa-trophy', 'fa-medal', 'fa-person-running', 'fa-crown'];
+let SETTINGS = { siteName: 'كوتش برو', logoIcon: 'brand', coachName: '', idleDays: 7, defaults: {} };
+const LOGO_ICONS = ['brand', 'fa-dumbbell', 'fa-heart-pulse', 'fa-fire', 'fa-trophy', 'fa-medal', 'fa-person-running', 'fa-crown'];
 
 function applySettings() {
     const st = SETTINGS;
     document.title = `${st.siteName} | منصة التدريب الشخصي والمتابعة الذكية`;
-    document.querySelectorAll('.logo').forEach(l => l.innerHTML = `<i class="fa-solid ${esc(st.logoIcon)}"></i> <span>${esc(st.siteName)}</span>`);
+    document.querySelectorAll('.logo').forEach(l => l.innerHTML = (!st.logoIcon || st.logoIcon === 'brand' || st.logoIcon === 'fa-bolt')
+        ? `<svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#cp-logo"/></svg><span class="logo-text"><b>${(([w, ...r]) => r.length ? `${esc(w)} <em>${esc(r.join(' '))}</em>` : `<em>${esc(w)}</em>`)(String(st.siteName).split(' '))}</b><small>TRAIN • TRACK • WIN</small></span>`
+        : `<i class="fa-solid ${esc(st.logoIcon)}"></i> <span>${esc(st.siteName)}</span>`);
     document.querySelectorAll('.site-name').forEach(e => e.textContent = st.siteName);
     DEF_T = { ...DEF_T0, ...(st.defaults || {}) };
 }
@@ -1116,7 +1159,7 @@ async function loadSettings() {
 }
 function renderLogoPicker() {
     document.getElementById('logo-picker').innerHTML = LOGO_ICONS.map(ic =>
-        `<button class="logo-opt ${ic === SETTINGS.logoIcon ? 'active' : ''}" onclick="pickLogo('${ic}')"><i class="fa-solid ${ic}"></i></button>`).join('');
+        `<button class="logo-opt ${ic === SETTINGS.logoIcon || (ic === 'brand' && SETTINGS.logoIcon === 'fa-bolt') ? 'active' : ''}" onclick="pickLogo('${ic}')">${ic === 'brand' ? '<svg viewBox="0 0 64 64" style="width:34px;height:34px" aria-hidden="true"><use href="#cp-logo"/></svg>' : `<i class="fa-solid ${ic}"></i>`}</button>`).join('');
 }
 window.pickLogo = (ic) => { SETTINGS.logoIcon = ic; renderLogoPicker(); applySettings(); };
 function fillSettingsForm() {
@@ -1125,16 +1168,14 @@ function fillSettingsForm() {
     document.getElementById('coach-add-card').classList.toggle('hidden', currentUser.id !== '100');
     document.getElementById('set-idle').value = String(SETTINGS.idleDays || 7);
     ['kcal', 'p', 'c', 'f'].forEach(k => document.getElementById('df-' + k).value = SETTINGS.defaults?.[k] ?? '');
-    document.getElementById('pw-warning').classList.toggle('hidden', !currentUser.mustChange);
-    document.getElementById('set-vapid').value = SETTINGS.vapidKey || '';
-    document.getElementById('vapid-card').classList.toggle('hidden', !isAdmin());
+    document.getElementById('pw-warning').classList.toggle('hidden', currentUser.pass !== '123');
     renderLogoPicker();
 }
 window.saveSettings = async () => {
     const g = (id) => document.getElementById(id).value;
     const defaults = {};
     ['kcal', 'p', 'c', 'f'].forEach(k => { const v = parseInt(g('df-' + k)); if (v > 0) defaults[k] = v; });
-    const next = { siteName: g('set-site').trim() || 'كوتش برو', logoIcon: SETTINGS.logoIcon, vapidKey: g('set-vapid').trim(), idleDays: parseInt(g('set-idle')) || 7, defaults };
+    const next = { siteName: g('set-site').trim() || 'كوتش برو', logoIcon: SETTINGS.logoIcon, idleDays: parseInt(g('set-idle')) || 7, defaults };
     try {
         const myName = g('set-coach').trim();
         if (myName && myName !== currentUser.name) {
@@ -1149,14 +1190,16 @@ window.saveSettings = async () => {
 };
 window.changeCoachPass = async () => {
     const g = (id) => document.getElementById(id).value;
+    if (g('pw-cur') !== currentUser.pass) return showErr("كلمة المرور الحالية غير صحيحة");
     { const bad = passRuleErr(g('pw-new'), currentUser.role); if (bad) return showErr(bad); }
     if (g('pw-new') !== g('pw-conf')) return showErr("تأكيد كلمة المرور غير مطابق");
     try {
-        await setMyPassword(g('pw-new'), g('pw-cur'));
+        await setDoc(doc(db, "users", currentUser.id), { pass: g('pw-new') }, { merge: true });
+        currentUser.pass = g('pw-new');
         ['pw-cur', 'pw-new', 'pw-conf'].forEach(i => document.getElementById(i).value = '');
         document.getElementById('pw-warning').classList.add('hidden');
         showToast("تم تغيير كلمة المرور");
-    } catch (e) { showErr(['auth/invalid-credential', 'auth/wrong-password'].includes(e.code) ? "كلمة المرور الحالية غير صحيحة" : "تعذر التغيير: " + e.message); }
+    } catch (e) { showErr("تعذر التغيير: " + e.message); }
 };
 
 // ---- تنبيه الخاملين ----
@@ -1357,17 +1400,16 @@ window.deleteEx = async () => {
 // ========================================================
 // البقاء مسجلاً بعد تحديث الصفحة + اختصارات
 // ========================================================
-try { localStorage.removeItem('cp_session'); } catch (e) {}   // تنظيف جلسات النسخة القديمة (كانت تحفظ كلمة المرور)
-onAuthStateChanged(auth, async (u) => {
-    if (!u) { if (currentUser) window.logout(); return; }
-    if (currentUser?.id === idOf(u)) return;
+(async () => {
+    if (!FIREBASE_READY) return;
     try {
-        const snap = await getDoc(doc(db, "users", idOf(u)));
-        if (!snap.exists()) { await signOut(auth); return showErr("هذا الحساب غير مُفعّل في النظام، تواصل مع مدربك"); }
-        currentUser = { ...snap.data(), id: snap.id };
-        setupAppView();
-    } catch (e) { showErr("تعذر تحميل الحساب: " + e.message); }
-});
+        const sess = JSON.parse(localStorage.getItem('cp_session') || 'null');
+        if (!sess) return;
+        const snap = await getDoc(doc(db, "users", sess.id));
+        if (snap.exists() && snap.data().pass === sess.pass) { currentUser = snap.data(); setupAppView(); }
+        else localStorage.removeItem('cp_session');
+    } catch (e) {}
+})();
 // Esc يغلق مكتبة التمارين (فقط إذا لا توجد نافذة مفتوحة فوقها)
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !document.querySelector('.modal:not(.hidden)')) window.closeLibrary();
@@ -1377,12 +1419,11 @@ document.addEventListener('keydown', e => {
 // ---- إضافة مدرب جديد (للحساب الرئيسي فقط) ----
 window.addCoach = async () => {
     const g = (id) => document.getElementById(id).value.trim();
-    const name = g('nc-name'), id = g('nc-id').toLowerCase(), pass = g('nc-pass');
-    if (!name || !id || pass.length < 6) return showErr("أدخل الاسم والرقم وكلمة مرور (4 أحرف على الأقل)");
+    const name = g('nc-name'), id = g('nc-id'), pass = g('nc-pass');
+    if (!name || !id || pass.length < 4) return showErr("أدخل الاسم والرقم وكلمة مرور (4 أحرف على الأقل)");
     try {
         if ((await getDoc(doc(db, "users", id))).exists()) return showErr("هذا الرقم مستخدم مسبقاً");
-        await createAuthUser(id, pass);
-        await setDoc(doc(db, "users", id), { id, name, role: "coach", mustChange: true });
+        await setDoc(doc(db, "users", id), { id, pass, name, role: "coach" });
         ['nc-name', 'nc-id', 'nc-pass'].forEach(i => document.getElementById(i).value = '');
         showToast(`تم إنشاء حساب المدرب ${name}`);
     } catch (e) { showErr("تعذر الإنشاء: " + e.message); }
@@ -1404,9 +1445,14 @@ window.toggleTheme = () => {
 
 
 // ---- شريط تقدم التمرير + عدّاد الأرقام ----
+let spTick = false;
 window.addEventListener('scroll', () => {
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    document.getElementById('scroll-progress').style.width = (max > 0 ? window.scrollY / max * 100 : 0) + '%';
+    if (spTick) return; spTick = true;
+    requestAnimationFrame(() => {
+        spTick = false;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        document.getElementById('scroll-progress').style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+    });
 }, { passive: true });
 document.querySelectorAll('[data-count]').forEach(el => {
     const to = +el.dataset.count, pre = el.dataset.prefix || '', suf = el.dataset.suffix || '', t0 = performance.now();
@@ -1561,24 +1607,22 @@ function admLook() {
 async function admCoaches() {
     const us = await getDocs(collection(db, "users")), coaches = [];
     us.forEach(d => { if (d.data().role === 'coach') coaches.push(d.data()); });
-    return `<div class="card"><h3>ترحيل الحسابات القديمة</h3><p class="text-muted mt-half">ينشئ حساب Firebase Auth لكل مستخدم قديم كلمته نصية في القاعدة، ثم يحذف الكلمة النصية. الكلمات الأقصر من 6 أحرف تُستبدل بكلمات جديدة تظهر لك في النتيجة.</p><button class="btn-secondary mt-1" onclick="admMigrate()"><i class="fa-solid fa-shield-halved"></i> ترحيل الآن</button></div><div class="card mt-1"><h3>المدربون</h3><div class="mt-1">${coaches.map(c => `<div class="meal-row"><div><strong>${esc(c.name)}</strong> <span class="text-muted">#${esc(c.id)}</span></div><div class="rr-actions" data-id="${esc(c.id)}"><button class="btn-secondary btn-sm" title="كلمة مرور جديدة" onclick="admCoachPass(this.parentNode.dataset.id)"><i class="fa-solid fa-key"></i></button>${c.id !== '100' ? `<button class="btn-danger btn-sm" title="حذف" onclick="admCoachDel(this.parentNode.dataset.id)"><i class="fa-solid fa-trash"></i></button>` : ''}</div></div>`).join('')}</div></div>
+    return `<div class="card"><h3>المدربون</h3><div class="mt-1">${coaches.map(c => `<div class="meal-row"><div><strong>${esc(c.name)}</strong> <span class="text-muted">#${esc(c.id)}</span></div><div class="rr-actions" data-id="${esc(c.id)}"><button class="btn-secondary btn-sm" title="كلمة مرور جديدة" onclick="admCoachPass(this.parentNode.dataset.id)"><i class="fa-solid fa-key"></i></button>${c.id !== '100' ? `<button class="btn-danger btn-sm" title="حذف" onclick="admCoachDel(this.parentNode.dataset.id)"><i class="fa-solid fa-trash"></i></button>` : ''}</div></div>`).join('')}</div></div>
         <div class="card mt-1"><h3>إضافة مدرب</h3><div class="adm-grid mt-1"><div class="form-group"><label>الاسم</label><input id="ac-name"></div><div class="form-group"><label>رقم الدخول</label><input id="ac-id"></div><div class="form-group"><label>كلمة المرور</label><input id="ac-pass"></div></div><button class="btn-primary" onclick="admAddCoach()"><i class="fa-solid fa-user-plus"></i> إنشاء</button></div>`;
 }
 window.admAddCoach = async () => {
-    const g = (id) => document.getElementById(id).value.trim(), name = g('ac-name'), id = g('ac-id').toLowerCase(), pass = g('ac-pass');
-    if (!name || !id || pass.length < 6) return showErr("أدخل الاسم والرقم وكلمة مرور (4 أحرف على الأقل)");
+    const g = (id) => document.getElementById(id).value.trim(), name = g('ac-name'), id = g('ac-id'), pass = g('ac-pass');
+    if (!name || !id || pass.length < 4) return showErr("أدخل الاسم والرقم وكلمة مرور (4 أحرف على الأقل)");
     try {
         if ((await getDoc(doc(db, "users", id))).exists()) return showErr("هذا الرقم مستخدم مسبقاً");
-        await createAuthUser(id, pass);
-        await setDoc(doc(db, "users", id), { id, name, role: "coach", mustChange: true });
+        await setDoc(doc(db, "users", id), { id, pass, name, role: "coach" });
         showToast(`تم إنشاء حساب ${name}`); renderAdmin();
     } catch (e) { showErr("تعذر الإنشاء: " + e.message); }
 };
 window.admCoachPass = async (id) => {
-    if (!confirm(`إعادة إنشاء حساب المدرب ${id}؟ احذف ${emailOf(id)} من Firebase Authentication أولاً.`)) return;
-    const pw = genPass();
-    try { await createAuthUser(id, pw); await setDoc(doc(db, "users", id), { mustChange: true }, { merge: true }); copyCreds(id, pw); showToast(`كلمة المرور الجديدة: ${pw} (نُسخت)`); }
-    catch (e) { showErr(e.code === 'auth/email-already-in-use' ? "احذف المستخدم من Firebase Authentication أولاً" : "تعذر: " + e.message); }
+    const p = (window.prompt("كلمة المرور الجديدة للمدرب:", '') || '').trim();
+    if (p.length < 4) return;
+    try { await setDoc(doc(db, "users", id), { pass: p }, { merge: true }); showToast("تم تغيير كلمة المرور"); } catch (e) { showErr("تعذر التغيير: " + e.message); }
 };
 window.admCoachDel = async (id) => {
     if (!confirm("حذف هذا المدرب؟ سيُنقل متدربوه إلى حسابك الرئيسي.")) return;
@@ -1640,7 +1684,9 @@ window.forceChangePass = async (e) => {
     if (bad) return vErr('fp-new', bad);
     if (a !== b) return vErr('fp-conf', 'التأكيد غير مطابق');
     try {
-        await setMyPassword(a);
+        await setDoc(doc(db, "users", currentUser.id), { pass: a }, { merge: true });
+        currentUser.pass = a;
+        try { localStorage.setItem('cp_session', JSON.stringify({ id: currentUser.id, pass: a })); } catch (x) {}
         e.target.reset();
         window.closeModal('force-pass-modal');
         showToast("تم تعيين كلمة المرور الجديدة");
@@ -1731,97 +1777,15 @@ async function ensureExImages(names) {
 }
 
 
-// ========================================================
-// Firebase Auth: تغيير كلمة المرور، الترحيل، + التنبيهات (FCM) + الماء
-// ========================================================
-async function setMyPassword(newPass, currentPass) {
-    const u = auth.currentUser;
-    try {
-        if (currentPass) await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, currentPass));
-        await updatePassword(u, newPass);
-    } catch (e) {
-        if (e.code === 'auth/requires-recent-login') throw new Error('سجّل الخروج ثم الدخول من جديد قبل تغيير كلمة المرور');
-        throw e;
-    }
-    await setDoc(doc(db, "users", currentUser.id), { mustChange: false }, { merge: true });
-    currentUser.mustChange = false;
-}
-window.admMigrate = async () => {
-    if (!isAdmin()) return;
-    if (!confirm("سيُنشأ حساب دخول لكل مستخدم قديم ثم تُحذف كلمته النصية من قاعدة البيانات. متابعة؟")) return;
-    const us = await getDocs(collection(db, "users")), rows = [];
-    for (const d of us.docs) {
-        const u = d.data();
-        if (!u.pass) continue;
-        let pw = u.pass, fresh = false;
-        if (pw.length < 6 || pw === '123') { pw = genPass(); fresh = true; }
-        try { await createAuthUser(d.id, pw); }
-        catch (e) {
-            if (e.code !== 'auth/email-already-in-use') { rows.push(`${d.id} — ${u.name}: فشل (${e.code})`); continue; }
-            await setDoc(doc(db, "users", d.id), { pass: deleteField() }, { merge: true });
-            rows.push(`${d.id} — ${u.name}: له حساب دخول مسبقاً (حُذفت كلمته النصية)`); continue;
-        }
-        await setDoc(doc(db, "users", d.id), { pass: deleteField(), ...(fresh ? { mustChange: true } : {}) }, { merge: true });
-        rows.push(`${d.id} — ${u.name}: ${fresh ? 'كلمة المرور الجديدة: ' + pw : 'كلمته القديمة كما هي'}`);
-    }
-    document.getElementById('admin-body').insertAdjacentHTML('afterbegin', `<div class="card"><h3>نتيجة الترحيل (احفظها وسلّمها للمتدربين)</h3><textarea rows="8" readonly>${esc(rows.join('\n') || 'لا توجد حسابات قديمة للترحيل')}</textarea></div>`);
-    showToast("اكتمل الترحيل");
+// ---- قائمة الهيدر (همبرغر) على الموبايل ----
+window.toggleNavMenu = (force) => {
+    const n = document.getElementById('main-navbar');
+    const open = typeof force === 'boolean' ? force : !n.classList.contains('menu-open');
+    n.classList.toggle('menu-open', open);
+    document.getElementById('nav-toggle').setAttribute('aria-expanded', String(open));
 };
-
-// ---- التنبيهات ----
-const swReg = () => navigator.serviceWorker.register('firebase-messaging-sw.js');
-if ('serviceWorker' in navigator) swReg().catch(() => {});
-async function refreshDeviceOwner() {
-    const tk = localStorage.getItem('cp_fcm');
-    if (!tk || !currentUser) return;
-    try { await setDoc(doc(db, 'devices', tk), { userId: currentUser.id, role: currentUser.role, name: currentUser.name || '', coachId: currentUser.role === 'coach' ? currentUser.id : (currentUser.coachId || '100') }, { merge: true }); } catch (e) {}
-}
-window.openNotif = async () => {
-    const isT = currentUser.role === 'trainee', c = (id) => document.getElementById(id);
-    c('notif-trainee').classList.toggle('hidden', !isT);
-    c('notif-coach').classList.toggle('hidden', isT);
-    let p = {};
-    try { const tk = localStorage.getItem('cp_fcm'); if (tk) { const sn = await getDoc(doc(db, 'devices', tk)); p = sn.exists() ? (sn.data().prefs || {}) : {}; } } catch (e) {}
-    c('np-workout').checked = p.workout?.on ?? true; c('np-workout-time').value = p.workout?.time || '18:00';
-    c('np-water').checked = p.water?.on ?? true; c('np-meals').checked = p.meals?.on ?? true;
-    c('np-absence').checked = p.absence?.on ?? true; c('np-absence-time').value = p.absence?.time || '10:00';
-    const ok = 'Notification' in window && 'serviceWorker' in navigator;
-    c('notif-status').textContent = !ok ? 'هذا الجهاز لا يدعم التنبيهات (على الآيفون: أضف الموقع إلى الشاشة الرئيسية أولاً)'
-        : Notification.permission === 'denied' ? 'التنبيهات محظورة من إعدادات المتصفح لهذا الموقع'
-        : !SETTINGS.vapidKey ? 'لم يُفعَّل مفتاح التنبيهات من الأدمن بعد'
-        : localStorage.getItem('cp_fcm') ? 'التنبيهات مفعّلة على هذا الجهاز' : 'اضغط تفعيل للسماح بالتنبيهات';
-    openModal('notif-modal');
-};
-window.saveNotif = async () => {
-    try {
-        if (!('Notification' in window) || !('serviceWorker' in navigator)) return showErr("هذا الجهاز لا يدعم التنبيهات (على الآيفون: أضف الموقع للشاشة الرئيسية)");
-        if (!SETTINGS.vapidKey) return showErr("لم يُدخل الأدمن مفتاح VAPID في الإعدادات بعد");
-        if (await Notification.requestPermission() !== 'granted') return showErr("لم يتم السماح بالتنبيهات");
-        const reg = await swReg();
-        const token = await getToken(getMessaging(app), { vapidKey: SETTINGS.vapidKey, serviceWorkerRegistration: reg });
-        if (!token) return showErr("تعذر الحصول على رمز الجهاز");
-        const c = (id) => document.getElementById(id);
-        const prefs = currentUser.role === 'trainee'
-            ? { workout: { on: c('np-workout').checked, time: c('np-workout-time').value || '18:00' }, water: { on: c('np-water').checked }, meals: { on: c('np-meals').checked } }
-            : { absence: { on: c('np-absence').checked, time: c('np-absence-time').value || '10:00' } };
-        await setDoc(doc(db, 'devices', token), { token, userId: currentUser.id, role: currentUser.role, name: currentUser.name || '', coachId: currentUser.role === 'coach' ? currentUser.id : (currentUser.coachId || '100'), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, prefs, updatedAt: Date.now() }, { merge: true });
-        localStorage.setItem('cp_fcm', token);
-        window.closeModal('notif-modal');
-        showToast("تم تفعيل التنبيهات على هذا الجهاز");
-    } catch (e) { showErr("تعذر التفعيل: " + e.message); }
-};
-window.disableNotif = async () => {
-    const tk = localStorage.getItem('cp_fcm');
-    try { if (tk) await deleteDoc(doc(db, 'devices', tk)); } catch (e) {}
-    localStorage.removeItem('cp_fcm');
-    window.closeModal('notif-modal');
-    showToast("أُوقفت التنبيهات على هذا الجهاز");
-};
-
-// ---- تتبع الماء (يقرأه سكربت التذكيرات من حقل water) ----
-let water = 0;
-function renderWater() {
-    document.getElementById('water-row').innerHTML = Array.from({ length: 8 }, (_, i) => `<button class="cup ${i < water ? 'on' : ''}" onclick="setWater(${i + 1})"><i class="fa-solid fa-glass-water"></i></button>`).join('');
-    document.getElementById('water-txt').textContent = `${water} / 8 كاسات`;
-}
-window.setWater = async (n) => { water = (water === n) ? n - 1 : n; renderWater(); await saveMeals(); };
+document.addEventListener('click', e => {
+    const n = document.getElementById('main-navbar');
+    if (!n.classList.contains('menu-open')) return;
+    if (!n.contains(e.target) || e.target.closest('.nav-links a, .nav-links button, .user-nav button')) toggleNavMenu(false);
+});

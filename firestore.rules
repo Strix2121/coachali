@@ -1,52 +1,89 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function me() { return request.auth.token.email.split('@')[0]; }
-    function role() { return get(/databases/$(database)/documents/users/$(me())).data.role; }
-    function isCoach() { return signedIn() && role() == 'coach'; }
-    function isAdmin() { return signedIn() && me() == '100'; }
-    function owner(id) { return signedIn() && me() == id; }
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function myId() { return request.auth.token.email.split('@')[0]; }
+    function userDoc(id) { return get(/databases/$(database)/documents/users/$(id)).data; }
+    function valid() { return signedIn() && userDoc(myId()).uid == request.auth.uid; }
+    function isCoach() { return valid() && userDoc(myId()).role == 'coach'; }
+    function isAdmin() { return isCoach() && (myId() == '100' || userDoc(myId()).get('admin', false) == true); }
+    function isMe(id) { return valid() && myId() == id; }
+    function coachOwns(id) {
+      return isCoach() && exists(/databases/$(database)/documents/users/$(id))
+             && userDoc(id).get('coachId', '') == myId();
+    }
+    function myCoachId() { return userDoc(myId()).get('coachId', '100'); }
 
     match /users/{id} {
-      allow read: if owner(id) || isCoach();
-      allow create, delete: if isCoach();
-      allow update: if isCoach() || (owner(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']));
+      allow get: if isMe(id) || isAdmin() || coachOwns(id);
+      allow list: if isAdmin() || (isCoach() && resource.data.coachId == myId());
+      allow create: if isCoach() && request.resource.data.id == id
+        && request.resource.data.keys().hasOnly(['id','uid','name','role','coachId','goal','gender','compliance','mustChange'])
+        && ( (request.resource.data.role == 'trainee' && request.resource.data.coachId == myId())
+             || (request.resource.data.role == 'coach' && isAdmin()) );
+      allow update: if isAdmin()
+        || (isCoach() && (resource.data.get('coachId', '') == myId() || id == myId())
+            && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['name','goal','gender','targets','compliance','mustChange']))
+        || (isMe(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange'])
+            && request.resource.data.mustChange == false);
+      allow delete: if isAdmin() || coachOwns(id);
     }
+
     match /programs/{id} {
-      allow read: if owner(id) || isCoach();
-      allow write: if isCoach();
-      allow update: if owner(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastWeights']);
+      allow get: if isMe(id) || isAdmin() || coachOwns(id);
+      allow create, delete: if isAdmin() || coachOwns(id);
+      allow update: if isAdmin() || coachOwns(id)
+        || (isMe(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastWeights']));
     }
+
     match /weekLogs/{docId} {
-      allow read, write: if signedIn() && (docId.split('_')[0] == me() || isCoach());
+      allow read, write: if isMe(docId.split('_w')[0]);
     }
-    match /nutrition/{docId} {
-      allow read, write: if signedIn() && (docId.split('_')[0] == me() || isCoach());
-    }
+
     match /workoutLogs/{logId} {
-      allow create: if signedIn() && request.resource.data.traineeId == me();
-      allow read: if isCoach() || (signedIn() && resource.data.traineeId == me());
+      allow create: if isMe(request.resource.data.traineeId)
+        && request.resource.data.coachId == myCoachId()
+        && request.resource.data.keys().hasOnly(['traineeId','traineeName','day','date','timestamp','volume','setsDone','note','details','coachId']);
+      allow read: if isAdmin()
+        || (valid() && resource.data.traineeId == myId())
+        || (isCoach() && resource.data.coachId == myId());
+      allow update: if isAdmin();
     }
-    match /joinRequests/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['name', 'phone', 'package', 'goal', 'gender', 'createdAt'])
-                    && request.resource.data.name is string && request.resource.data.name.size() < 80;
-      allow read, delete: if isCoach();
+
+    match /nutrition/{nid} {
+      allow get: if isMe(nid.split('_')[0]) || isAdmin() || (isCoach() && resource.data.coachId == myId());
+      allow list: if isAdmin() || (isCoach() && resource.data.coachId == myId());
+      allow create, update: if (isMe(nid.split('_')[0])
+          && request.resource.data.traineeId == myId()
+          && request.resource.data.coachId == myCoachId())
+        || isAdmin();
+      allow delete: if isAdmin();
     }
-    match /settings/{docId} {
-      allow read: if true;
-      allow write: if docId == 'landing' ? isAdmin() : isCoach();
+
+    match /templates/{tid} {
+      allow read: if isCoach();
+      allow create: if isCoach() && request.resource.data.get('ownerId', '') == myId();
+      allow update, delete: if isAdmin() || (isCoach() && resource.data.get('ownerId', '') == myId());
     }
-    match /exerciseLib/{id} {
-      allow read: if signedIn();
+
+    match /exerciseLib/{eid} {
+      allow read: if valid();
       allow write: if isCoach();
     }
-    match /templates/{id} {
-      allow read, write: if isCoach();
+
+    match /settings/{sid} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
-    match /devices/{token} {
-      allow create, update: if signedIn() && request.resource.data.userId == me();
-      allow read, delete: if signedIn() && resource.data.userId == me();
+
+    match /joinRequests/{rid} {
+      allow create: if request.resource.data.keys().hasOnly(['name','phone','package','goal','gender','createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+        && request.resource.data.goal is string && request.resource.data.goal.size() <= 120
+        && request.resource.data.package is string && request.resource.data.package.size() <= 120;
+      allow read, delete: if isCoach();
     }
   }
 }

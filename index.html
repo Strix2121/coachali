@@ -5,36 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#090b0e">
     <meta name="description" content="منصة تدريب شخصي: برامج تمارين، متابعة تغذية، وإحصائيات تقدم لكل متدرب">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22a%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%235b4de0%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%238b5cf6%22/%3E%3Cstop offset=%221%22 stop-color=%22%2319b6c8%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff0a0%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9d2e%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x=%222%22 y=%222%22 width=%2260%22 height=%2260%22 rx=%2218%22 fill=%22url%28%23a%29%22/%3E%3Cg fill=%22%23fff%22%3E%3Crect x=%226%22 y=%2225%22 width=%225%22 height=%2214%22 rx=%222.2%22/%3E%3Crect x=%2212%22 y=%2220%22 width=%226%22 height=%2224%22 rx=%222.6%22/%3E%3Crect x=%2218%22 y=%2229.5%22 width=%2228%22 height=%225%22 rx=%222.5%22/%3E%3Crect x=%2246%22 y=%2220%22 width=%226%22 height=%2224%22 rx=%222.6%22/%3E%3Crect x=%2253%22 y=%2225%22 width=%225%22 height=%2214%22 rx=%222.2%22/%3E%3C/g%3E%3Cpath d=%22M37 7 21 36h10l-5 21 19-31H34.5L41 7z%22 fill=%22url%28%23b%29%22 stroke=%22%234b3fd1%22 stroke-width=%222.6%22 stroke-linejoin=%22round%22 paint-order=%22stroke%22/%3E%3C/svg%3E">
+    <link rel="icon" type="image/png" href="icons/icon-192.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="كوتش برو">
     <title>كوتش برو | منصة التدريب الشخصي والمتابعة الذكية</title>
-    <link rel="stylesheet" href="style.css?v=16">
+    <link rel="stylesheet" href="style.css?v=5">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-        <defs>
-            <linearGradient id="cp-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b4de0"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#19b6c8"/></linearGradient>
-            <linearGradient id="cp-bolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset="1" stop-color="#ff9d2e"/></linearGradient>
-            <clipPath id="cp-clip"><rect x="2" y="2" width="60" height="60" rx="18"/></clipPath>
-            <symbol id="cp-logo" viewBox="0 0 64 64">
-                <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#cp-bg)"/>
-                <ellipse cx="20" cy="6" rx="34" ry="22" fill="#fff" opacity=".16" clip-path="url(#cp-clip)"/>
-                <g fill="#fff"><rect x="6" y="25" width="5" height="14" rx="2.2"/><rect x="12" y="20" width="6" height="24" rx="2.6"/><rect x="18" y="29.5" width="28" height="5" rx="2.5"/><rect x="46" y="20" width="6" height="24" rx="2.6"/><rect x="53" y="25" width="5" height="14" rx="2.2"/></g>
-                <path d="M37 7 21 36h10l-5 21 19-31H34.5L41 7z" fill="url(#cp-bolt)" stroke="#4b3fd1" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke"/>
-            </symbol>
-        </defs>
-    </svg>
     <div id="scroll-progress"></div>
 
     <!-- شريط التنقل العلوي -->
     <nav class="navbar" id="main-navbar">
         <div class="logo">
-            <svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#cp-logo"/></svg><span class="logo-text"><b>كوتش <em>برو</em></b><small>TRAIN • TRACK • WIN</small></span>
+            <i class="fa-solid fa-bolt"></i> كوتش <span>برو</span>
         </div>
-        <button class="nav-toggle" id="nav-toggle" type="button" aria-label="القائمة" aria-expanded="false" onclick="toggleNavMenu()"><span></span><span></span><span></span></button>
         <ul class="nav-links" id="public-nav">
             <li><a href="#about">المنهجية</a></li>
             <li><a href="#how">كيف تبدأ</a></li>
@@ -46,6 +38,7 @@
         </ul>
         <div class="user-nav hidden" id="app-nav">
             <span id="welcome-user" class="user-badge"></span>
+            <button class="btn-secondary btn-sm" onclick="openNotif()" title="التنبيهات"><i class="fa-solid fa-bell"></i></button>
             <button class="btn-icon-danger" onclick="logout()" title="تسجيل الخروج"><i class="fa-solid fa-power-off"></i></button>
         </div>
     </nav>
@@ -68,36 +61,20 @@
             </div>
 
             <div class="hero-visual" aria-hidden="true">
-                <div class="hv-glow"></div>
                 <div class="phone">
-                    <i class="ph-notch"></i>
-                    <div class="ph-head">
-                        <div class="ph-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#cp-logo"/></svg></div>
-                        <div><strong>برنامجي التدريبي</strong><small>الأسبوع 3 · يوم Push</small></div>
-                        <span class="ph-live"><i></i>38:12</span>
-                    </div>
-                    <div class="ph-days">
-                        <span class="on">1<small>Push</small></span><span>2<small>Pull</small></span><span>3<small>Legs</small></span><span>4<small>Upper</small></span><span>5<small>Lower</small></span>
-                    </div>
-                    <div class="ph-hero">
-                        <div class="ph-ring" style="--p:53"><b>8<small>/15</small></b></div>
-                        <div class="ph-kpis">
-                            <div><small>حجم الجلسة</small><strong>2,816 <em>كغ</em></strong></div>
-                            <div><small>التمرين</small><strong>3 <em>من 5</em></strong></div>
-                        </div>
-                    </div>
+                    <div class="ph-head"><div class="ph-logo"><i class="fa-solid fa-heart-pulse"></i></div><div><strong>برنامجي التدريبي</strong><small>الأسبوع 3 · يوم Push</small></div></div>
+                    <div class="ph-days"><span>1</span><span class="on">2</span><span>3</span><span>4</span><span>5</span></div>
                     <div class="ph-ex">
-                        <div class="ph-ex-top"><b>3</b><strong>ضغط دمبل مائل للأعلى</strong><span class="ph-rest"><i class="fa-regular fa-clock"></i> 2د</span></div>
-                        <div class="ph-cols"><span></span><span>الوزن (كغ)</span><span>العدات</span><span></span></div>
+                        <div class="ph-ex-top"><b>1</b><strong>ضغط دمبل مائل للأعلى</strong></div>
                         <div class="ph-set"><i>1</i><em>24</em><em>10</em><u class="fa-solid fa-check"></u></div>
                         <div class="ph-set"><i>2</i><em>26</em><em>10</em><u class="fa-solid fa-check"></u></div>
-                        <div class="ph-set pend"><i>3</i><em>28</em><em class="ph-ph">8</em><u class="fa-solid fa-check"></u></div>
+                        <div class="ph-set"><i>3</i><em>28</em><em>8</em><u class="fa-solid fa-check"></u></div>
                     </div>
-                    <div class="ph-next"><b>4</b><span>سحب كابل للصدر</span><small>3 × 12</small></div>
+                    <div class="ph-bar"><i></i></div>
                 </div>
-                <div class="float-chip c1"><i class="fa-solid fa-fire"></i> 1,740 / 2,300 سعرة</div>
-                <div class="float-chip c2"><i class="fa-solid fa-circle-check"></i> 8 من 15 جولة</div>
-                <div class="float-chip c3"><i class="fa-solid fa-arrow-trend-up"></i> +5% حجم التدريب</div>
+                <div class="float-chip c1"><i class="fa-solid fa-fire"></i> 2,150 سعرة اليوم</div>
+                <div class="float-chip c2"><i class="fa-solid fa-circle-check"></i> 12 من 12 جولة</div>
+                <div class="float-chip c3"><i class="fa-solid fa-arrow-trend-up"></i> +8% حجم التدريب</div>
             </div>
         </header>
 
@@ -189,22 +166,12 @@
                     </form>
                 </div>
                 <div class="calc-result">
-                    <div class="cr-top"><h3>الاحتياج اليومي المقدر</h3><span class="cr-goal" id="res-goal"></span></div>
-                    <div class="cr-body">
-                        <div class="donut">
-                            <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="d-track" cx="50" cy="50" r="40" pathLength="100"/><circle class="d-seg d-c" cx="50" cy="50" r="40" pathLength="100"/><circle class="d-seg d-p" cx="50" cy="50" r="40" pathLength="100"/><circle class="d-seg d-f" cx="50" cy="50" r="40" pathLength="100"/></svg>
-                            <div class="d-center"><strong id="res-cal">0</strong><small>سعرة / يوم</small></div>
-                        </div>
-                        <div class="legend">
-                            <div class="lg lg-p"><i></i><span>بروتين</span><strong id="res-pro">0 غ</strong><em id="res-pro-pct"></em></div>
-                            <div class="lg lg-c"><i></i><span>كارب</span><strong id="res-carb">0 غ</strong><em id="res-carb-pct"></em></div>
-                            <div class="lg lg-f"><i></i><span>دهون</span><strong id="res-fat">0 غ</strong><em id="res-fat-pct"></em></div>
-                        </div>
-                    </div>
-                    <div class="cr-meta">
-                        <div><i class="fa-solid fa-heart-pulse"></i><strong id="res-bmr">—</strong><span>حرق أساسي</span></div>
-                        <div><i class="fa-solid fa-scale-balanced"></i><strong id="res-tdee">—</strong><span>سعرات الثبات</span></div>
-                        <div><i class="fa-solid fa-droplet"></i><strong id="res-water">—</strong><span>ماء يومي</span></div>
+                    <h3>الاحتياج اليومي المقدر</h3>
+                    <div class="res-calories"><span id="res-cal">0</span> سعرة</div>
+                    <div class="macros-grid">
+                        <div class="macro-item"><span>بروتين</span><strong id="res-pro">0 غ</strong></div>
+                        <div class="macro-item"><span>كارب</span><strong id="res-carb">0 غ</strong></div>
+                        <div class="macro-item"><span>دهون</span><strong id="res-fat">0 غ</strong></div>
                     </div>
                 </div>
             </div>
@@ -233,7 +200,7 @@
         </div>
 
         <footer class="footer">
-            <div class="footer-brand"><div class="logo"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#cp-logo"/></svg><span class="logo-text"><b>كوتش <em>برو</em></b><small>TRAIN • TRACK • WIN</small></span></div><p id="land-foot">تدريب علمي ومتابعة ذكية لكل متدرب</p></div>
+            <div class="footer-brand"><div class="logo"><i class="fa-solid fa-bolt"></i> <span class="site-name">كوتش برو</span></div><p id="land-foot">تدريب علمي ومتابعة ذكية لكل متدرب</p></div>
             <div class="footer-links"><a href="#about">المنهجية</a><a href="#how">كيف تبدأ</a><a href="#packages">الباقات</a><a href="#faq">الأسئلة</a><a href="#" onclick="openLoginModal(); return false;">دخول المشتركين</a></div>
             <p class="copy">جميع الحقوق محفوظة &copy; 2026 <span class="site-name">كوتش برو</span> للتدريب الرياضي</p>
         </footer>
@@ -329,11 +296,12 @@
         <!-- تبويب 1: شاشة التمرين الحي -->
         <header class="t-head">
             <div class="t-brand">
-                <div class="t-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#cp-logo"/></svg></div>
+                <div class="t-logo"><i class="fa-solid fa-heart-pulse"></i></div>
                 <div><h1>برنامجي التدريبي</h1><span id="t-date"></span><span id="t-coach" class="t-coach"></span></div>
             </div>
             <div class="t-actions">
                 <button class="t-start" id="t-start-btn" onclick="toggleSession()"><i class="fa-solid fa-play"></i> <span>ابدأ التمرين</span></button>
+                <button class="t-lib" onclick="openNotif()" title="التنبيهات"><i class="fa-solid fa-bell"></i></button>
                 <button class="t-theme" onclick="toggleTheme()" title="الوضع الفاتح / الداكن"><i class="fa-solid fa-circle-half-stroke"></i></button>
                 <button class="t-lib" onclick="openLibrary()" title="مكتبة التمارين"><i class="fa-solid fa-book-open"></i></button>
                 <button class="t-logout" onclick="logout()" title="تسجيل الخروج"><i class="fa-solid fa-power-off"></i></button>
@@ -393,6 +361,7 @@
                 <div id="nut-ring" class="nut-ring"></div>
                 <div class="nut-side"><strong id="nut-remaining"></strong><div id="nut-macros"></div></div>
             </div>
+            <div class="card mt-1"><h3><i class="fa-solid fa-droplet"></i> الماء <span class="text-muted" id="water-txt"></span></h3><div class="water-row" id="water-row"></div></div>
             <div class="card mt-1"><h3>إضافة سريعة <span class="text-muted">(قيم تقريبية)</span></h3><div class="chips" id="quick-foods"></div></div>
             <form novalidate class="card mt-1" onsubmit="addMeal(event)">
                 <h3>وجبة مخصصة</h3>
@@ -451,15 +420,6 @@
 
             <!-- تبويب الإحصائيات والسجلات -->
             <div id="coach-stats-tab" class="tab-content">
-                <div class="dash-hero">
-                    <div class="dh-text"><h2>لوحة التحكم</h2><p>نظرة سريعة على أداء مشتركيك وأهم الإجراءات</p></div>
-                    <div class="dh-actions">
-                        <button onclick="openAddClientModal()"><i class="fa-solid fa-user-plus"></i><span>إضافة مشترك</span></button>
-                        <button onclick="document.querySelector('.coach-tabs .tab-btn:nth-child(3)').click()"><i class="fa-solid fa-bell"></i><span>الطلبات</span></button>
-                        <button onclick="document.querySelector('.coach-tabs .tab-btn:nth-child(2)').click()"><i class="fa-solid fa-users"></i><span>المشتركون</span></button>
-                        <button onclick="openLibrary()"><i class="fa-solid fa-book-open"></i><span>المكتبة</span></button>
-                    </div>
-                </div>
                 <div id="idle-alert"></div>
                 <div class="stats-grid">
                     <div class="stat-card">
@@ -468,7 +428,7 @@
                         <p class="stat-number" id="stat-total-clients">0</p>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon stat-ring"><i class="fa-solid fa-fire"></i></div>
+                        <div class="stat-icon"><i class="fa-solid fa-fire"></i></div>
                         <h3>متوسط الالتزام</h3>
                         <p class="stat-number" id="stat-compliance">0%</p>
                     </div>
@@ -600,6 +560,11 @@
                         <div class="form-group"><label>تأكيد كلمة المرور</label><input type="password" id="pw-conf" autocomplete="new-password"></div>
                         <button class="btn-secondary full-width" onclick="changeCoachPass()"><i class="fa-solid fa-key"></i> تغيير كلمة المرور</button>
                     </div>
+                    <div class="card hidden" id="vapid-card">
+                        <h3><i class="fa-solid fa-bell"></i> مفتاح التنبيهات (VAPID)</h3>
+                        <p class="text-muted mt-half">من Firebase: Project settings ← Cloud Messaging ← Web Push certificates ← Generate key pair، ثم انسخ المفتاح هنا واضغط حفظ الإعدادات.</p>
+                        <div class="form-group mt-1"><input type="text" id="set-vapid" placeholder="BNx..." dir="ltr"></div>
+                    </div>
                     <div class="card hidden" id="coach-add-card">
                         <h3><i class="fa-solid fa-user-tie"></i> إضافة مدرب جديد</h3>
                         <p class="text-muted mt-half">لكل مدرب حساب ولوحة ومتدربون خاصون به. تظهر هذه البطاقة لصاحب الحساب الرئيسي فقط.</p>
@@ -672,6 +637,26 @@
         </div>
     </div>
 
+    <div id="notif-modal" class="modal hidden">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('notif-modal')">&times;</span>
+            <h2><i class="fa-solid fa-bell"></i> التنبيهات</h2>
+            <p class="text-muted mt-half" id="notif-status"></p>
+            <div id="notif-trainee" class="mt-1">
+                <label class="chk"><input type="checkbox" id="np-workout"> تذكير بالتمرين</label>
+                <div class="form-group"><label>وقت التذكير</label><input type="time" id="np-workout-time" value="18:00"></div>
+                <label class="chk"><input type="checkbox" id="np-water"> تذكير بشرب الماء</label>
+                <label class="chk"><input type="checkbox" id="np-meals"> تذكير بتسجيل الوجبات</label>
+            </div>
+            <div id="notif-coach" class="mt-1">
+                <label class="chk"><input type="checkbox" id="np-absence"> تنبيه بغياب المتدربين</label>
+                <div class="form-group"><label>وقت التنبيه</label><input type="time" id="np-absence-time" value="10:00"></div>
+            </div>
+            <button class="btn-primary full-width mt-1" onclick="saveNotif()"><i class="fa-solid fa-bell"></i> تفعيل وحفظ على هذا الجهاز</button>
+            <button class="btn-ghost full-width mt-half" onclick="disableNotif()">إيقاف التنبيهات على هذا الجهاز</button>
+        </div>
+    </div>
+
     <div id="force-pass-modal" class="modal no-dismiss hidden">
         <div class="modal-content">
             <h2><i class="fa-solid fa-shield-halved"></i> عيّن كلمة مرور جديدة</h2>
@@ -685,6 +670,6 @@
         </div>
     </div>
 
-    <script type="module" src="app.js?v=9"></script>
+    <script type="module" src="app.js?v=5"></script>
 </body>
 </html>

@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.token.email.split('@')[0]; }
+    function role() { return get(/databases/$(database)/documents/users/$(me())).data.role; }
+    function isCoach() { return signedIn() && role() == 'coach'; }
+    function isAdmin() { return signedIn() && me() == '100'; }
+    function owner(id) { return signedIn() && me() == id; }
+
+    match /users/{id} {
+      allow read: if owner(id) || isCoach();
+      allow create, delete: if isCoach();
+      allow update: if isCoach() || (owner(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']));
+    }
+    match /programs/{id} {
+      allow read: if owner(id) || isCoach();
+      allow write: if isCoach();
+      allow update: if owner(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastWeights']);
+    }
+    match /weekLogs/{docId} {
+      allow read, write: if signedIn() && (docId.split('_')[0] == me() || isCoach());
+    }
+    match /nutrition/{docId} {
+      allow read, write: if signedIn() && (docId.split('_')[0] == me() || isCoach());
+    }
+    match /workoutLogs/{logId} {
+      allow create: if signedIn() && request.resource.data.traineeId == me();
+      allow read: if isCoach() || (signedIn() && resource.data.traineeId == me());
+    }
+    match /joinRequests/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'phone', 'package', 'goal', 'gender', 'createdAt'])
+                    && request.resource.data.name is string && request.resource.data.name.size() < 80;
+      allow read, delete: if isCoach();
+    }
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if docId == 'landing' ? isAdmin() : isCoach();
+    }
+    match /exerciseLib/{id} {
+      allow read: if signedIn();
+      allow write: if isCoach();
+    }
+    match /templates/{id} {
+      allow read, write: if isCoach();
+    }
+    match /devices/{token} {
+      allow create, update: if signedIn() && request.resource.data.userId == me();
+      allow read, delete: if signedIn() && resource.data.userId == me();
+    }
+  }
+}

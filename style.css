@@ -1141,3 +1141,10 @@ html{scroll-padding-top:84px}
   #coach-progress .prog-grid strong{font-size:1.1rem}
 }
 @media (hover:none){#coach-stats-tab .stat-card:hover,#coach-progress>.card:hover{transform:none}}
+
+
+/* ===== v18: بطاقة التنبيهات ===== */
+.push-slot{display:contents}
+.trainee-app .chk{color:var(--ink)}
+.chk input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none}
+input[type=time]{direction:ltr;text-align:center}

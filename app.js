@@ -195,14 +195,24 @@ function setupAppView() {
         document.getElementById('coach-dashboard').classList.remove('hidden');
         renderCoachDashboard();
     }
+    renderPushCard();
     if (currentUser.mustChange) openModal('force-pass-modal');
 }
 
 window.logout = async () => {
     await flushSave().catch(() => {});
+    await removeDeviceDoc();
     currentUser = null;
     clearInterval(sessionClockInterval);
     sessionRunning = false;
+    document.getElementById('program-editor').classList.add('hidden');
+    selectedClientId = null;
+    coachData = { trainees: [], logs: [], nut: [], requests: [] };
+    { const sb = document.getElementById('t-start-btn'); sb.classList.remove('running'); sb.innerHTML = '<i class="fa-solid fa-play"></i> <span>ابدأ التمرين</span>'; }
+    document.querySelectorAll('[id^="trainee-view-"]').forEach(v => v.classList.add('hidden'));
+    document.getElementById('trainee-view-workout').classList.remove('hidden');
+    document.querySelectorAll('.b-nav-item').forEach((b, i) => b.classList.toggle('active', i === 0));
+    ['push-slot-trainee', 'push-slot-coach'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
     document.body.classList.remove('trainee-mode');
     applyTheme();
     window.stopTimer();
@@ -373,33 +383,38 @@ window.toggleSession = () => {
     sessionSeconds = 0;
     btn.classList.add('running');
     btn.innerHTML = '<i class="fa-solid fa-stop"></i> <span>00:00</span>';
+    const t0 = Date.now();
     sessionClockInterval = setInterval(() => {
-        sessionSeconds++;
+        sessionSeconds = Math.floor((Date.now() - t0) / 1000);
         btn.querySelector('span').textContent = fmtClock(sessionSeconds);
     }, 1000);
 };
 
 // --- مؤقت الراحة العائم ---
+let restEnd = 0;
 function startFloatingTimer(seconds) {
     clearInterval(restInterval);
     restTotal = seconds;
+    restEnd = Date.now() + seconds * 1000;
     restRemaining = seconds;
     document.getElementById('floating-rest-timer').classList.remove('hidden');
     updateFloatingTimerUI();
 
     restInterval = setInterval(() => {
-        restRemaining--;
+        restRemaining = Math.ceil((restEnd - Date.now()) / 1000);
         updateFloatingTimerUI();
         if (restRemaining <= 0) {
             window.stopTimer();
             playBeepSound();
+            navigator.vibrate?.(200);
             showToast("انتهى وقت الراحة! انطلق للجولة التالية 💪");
         }
-    }, 1000);
+    }, 250);
 }
 
 window.adjustTimer = (delta) => {
-    restRemaining = Math.max(5, restRemaining + delta);
+    restEnd = Math.max(Date.now() + 5000, restEnd + delta * 1000);
+    restRemaining = Math.ceil((restEnd - Date.now()) / 1000);
     if (restRemaining > restTotal) restTotal = restRemaining;
     updateFloatingTimerUI();
 };
@@ -410,8 +425,9 @@ window.stopTimer = () => {
 };
 
 function updateFloatingTimerUI() {
-    const m = String(Math.floor(restRemaining / 60)).padStart(2, '0');
-    const s = String(restRemaining % 60).padStart(2, '0');
+    const r = Math.max(0, restRemaining);
+    const m = String(Math.floor(r / 60)).padStart(2, '0');
+    const s = String(r % 60).padStart(2, '0');
     document.getElementById('timer-display').textContent = `${m}:${s}`;
     const pct = Math.max(0, (restRemaining / restTotal) * 100);
     document.getElementById('timer-bar').style.width = `${pct}%`;
@@ -503,10 +519,11 @@ async function loadTraineeHistory() {
     const list = document.getElementById('trainee-history-list');
     list.innerHTML = '<p class="text-muted">جاري تحميل السجل...</p>';
 
-    const q = query(collection(db, "workoutLogs"), where("traineeId", "==", currentUser.id));
-    const snap = await getDocs(q);
     const logs = [];
-    snap.forEach(d => logs.push(d.data()));
+    try {
+        const snap = await getDocs(query(collection(db, "workoutLogs"), where("traineeId", "==", currentUser.id)));
+        snap.forEach(d => logs.push(d.data()));
+    } catch (e) { list.innerHTML = '<div class="card">تعذر تحميل السجل، تحقق من الاتصال وأعد المحاولة.</div>'; return; }
     logs.sort((a, b) => b.timestamp - a.timestamp);
 
     if (logs.length === 0) {
@@ -662,8 +679,11 @@ window.openProgramEditor = async (clientId, clientName) => {
     document.getElementById('program-editor').classList.remove('hidden');
     document.getElementById('editing-client-name').textContent = `الجدول التدريبي: ${clientName}`;
 
-    const progSnap = await getDoc(doc(db, "programs", clientId));
-    selectedClientProgram = progSnap.exists() ? (progSnap.data().days || { "اليوم 1": [] }) : { "اليوم 1": [] };
+    try {
+        const progSnap = await getDoc(doc(db, "programs", clientId));
+        selectedClientProgram = progSnap.exists() ? (progSnap.data().days || { "اليوم 1": [] }) : { "اليوم 1": [] };
+    } catch (err) { return showErr("تعذر تحميل برنامج المتدرب: " + err.message); }
+    if (!Object.keys(selectedClientProgram).length) selectedClientProgram = { "اليوم 1": [] };
 
     const days = Object.keys(selectedClientProgram);
     selectedEditorDay = days[0];
@@ -1415,33 +1435,16 @@ onAuthStateChanged(auth, async (fb) => {
     entering = true;
     try {
         const userId = fb.email.split('@')[0];
-        const userRef = doc(db, "users", userId);
-        const snap = await getDoc(userRef);
-
-        if (!snap.exists()) {
-            if (userId === '100') {
-                const coachProfile = { id: '100', uid: fb.uid, name: 'الكابتن عبد الله', role: 'coach', admin: true };
-                await setDoc(userRef, coachProfile);
-                currentUser = { ...coachProfile, _uid: fb.uid };
-                setupAppView();
-                return;
-            }
-            throw new Error('ملف المستخدم غير موجود في قاعدة البيانات');
-        }
-
+        const snap = await getDoc(doc(db, "users", userId));
+        if (!snap.exists()) throw new Error('ملف المستخدم غير موجود، تواصل مع المدرب');
         const data = snap.data();
-        if (!data.uid) {
-            await setDoc(userRef, { uid: fb.uid }, { merge: true });
-            data.uid = fb.uid;
-        } else if (data.uid !== fb.uid) {
-            throw new Error('عدم تطابق معرف الحساب (UID)');
-        }
-
+        if (!data.uid) throw new Error('حسابك غير مفعّل بعد، تواصل مع المدرب');
+        if (data.uid !== fb.uid) throw new Error('عدم تطابق معرف الحساب، تواصل مع المدرب');
         currentUser = { ...data, _uid: fb.uid };
         setupAppView();
     } catch (e) {
         console.error("Auth State Error:", e);
-        showErr("تعذر تحميل حسابك: " + e.message);
+        showErr(e.code === 'permission-denied' ? 'حسابك غير مفعّل بعد، تواصل مع المدرب' : "تعذر تحميل حسابك: " + e.message);
         await signOut(auth).catch(() => {});
     } finally { entering = false; }
 });
@@ -1830,3 +1833,98 @@ document.addEventListener('click', e => {
     if (!n.classList.contains('menu-open')) return;
     if (!n.contains(e.target) || e.target.closest('.nav-links a, .nav-links button, .user-nav button')) toggleNavMenu(false);
 });
+
+
+// ========================================================
+// التنبيهات (FCM): تسجيل الـ Service Worker + حفظ الجهاز والتفضيلات في devices
+// ضع مفتاح VAPID هنا: Firebase Console ← Project settings ← Cloud Messaging ← Web Push certificates
+// ========================================================
+const VAPID_KEY = '';
+let swReg = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('firebase-messaging-sw.js').then(r => { swReg = r; }).catch(() => {});
+
+async function loadMessaging() {
+    const mod = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js");
+    return mod;
+}
+async function pushSupported() {
+    try {
+        if (!VAPID_KEY || !('serviceWorker' in navigator) || !('Notification' in window)) return false;
+        return await (await loadMessaging()).isSupported();
+    } catch (e) { return false; }
+}
+const getPushToken = () => { try { return localStorage.getItem('cp_fcm'); } catch (e) { return null; } };
+async function removeDeviceDoc() {
+    const t = getPushToken();
+    if (!t) return;
+    try { await deleteDoc(doc(db, "devices", t)); } catch (e) {}
+    try { localStorage.removeItem('cp_fcm'); } catch (e) {}
+}
+
+function renderPushCard() {
+    const trainee = currentUser.role === 'trainee';
+    const slot = document.getElementById(trainee ? 'push-slot-trainee' : 'push-slot-coach');
+    if (!slot) return;
+    const opts = trainee
+        ? `<label class="chk"><input type="checkbox" id="pf-workout" checked> تذكير بالتمرين اليومي (إن لم تسجّل جلسة)</label>
+           <div class="form-group"><label>وقت تذكير التمرين</label><input type="time" id="pf-workout-time" value="18:00"></div>
+           <label class="chk"><input type="checkbox" id="pf-meals" checked> تذكير بتسجيل الوجبات</label>`
+        : `<label class="chk"><input type="checkbox" id="pf-absence" checked> تنبيه بالمشتركين الغائبين</label>
+           <div class="form-group"><label>وقت التنبيه</label><input type="time" id="pf-absence-time" value="10:00"></div>`;
+    slot.innerHTML = `<div class="card mt-1"><h3><i class="fa-solid fa-bell"></i> التنبيهات</h3>
+        <p class="text-muted mt-half" id="push-status"></p>
+        <div class="mt-1">${opts}</div>
+        <button class="btn-primary full-width mt-1" onclick="savePushPrefs()"><i class="fa-solid fa-bell"></i> تفعيل وحفظ التنبيهات</button>
+        <button class="btn-secondary full-width mt-half" onclick="disablePush()"><i class="fa-solid fa-bell-slash"></i> إيقاف التنبيهات على هذا الجهاز</button></div>`;
+    paintPushStatus();
+    loadPushPrefs();
+}
+async function paintPushStatus() {
+    const el = document.getElementById('push-status');
+    if (!el) return;
+    if (!(await pushSupported())) {
+        el.textContent = !VAPID_KEY ? 'التنبيهات غير مفعّلة من الإدارة بعد.' : 'متصفحك لا يدعم التنبيهات. على الآيفون ثبّت التطبيق على الشاشة الرئيسية أولاً (iOS 16.4 فأحدث).';
+        return;
+    }
+    el.textContent = getPushToken() ? 'التنبيهات مفعّلة على هذا الجهاز.' : 'فعّل التنبيهات لتصلك التذكيرات حتى والتطبيق مغلق.';
+}
+async function loadPushPrefs() {
+    const t = getPushToken(), g = (id) => document.getElementById(id);
+    if (!t) return;
+    try {
+        const sn = await getDoc(doc(db, "devices", t));
+        if (!sn.exists()) return;
+        const p = sn.data().prefs || {};
+        if (g('pf-workout')) { g('pf-workout').checked = !!p.workout?.on; g('pf-workout-time').value = p.workout?.time || '18:00'; g('pf-meals').checked = !!p.meals?.on; }
+        if (g('pf-absence')) { g('pf-absence').checked = !!p.absence?.on; g('pf-absence-time').value = p.absence?.time || '10:00'; }
+    } catch (e) {}
+}
+window.savePushPrefs = async () => {
+    if (!(await pushSupported())) return showErr(VAPID_KEY ? "هذا المتصفح لا يدعم التنبيهات" : "التنبيهات غير مفعّلة من الإدارة بعد");
+    try {
+        const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+        if (perm !== 'granted') return showErr("لم يُسمح بالإشعارات، فعّلها من إعدادات المتصفح");
+        const { getMessaging, getToken } = await loadMessaging();
+        const reg = swReg || await navigator.serviceWorker.ready;
+        const token = await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+        if (!token) throw new Error('تعذر الحصول على رمز الجهاز');
+        const trainee = currentUser.role === 'trainee', g = (id) => document.getElementById(id);
+        const prefs = trainee
+            ? { workout: { on: g('pf-workout').checked, time: g('pf-workout-time').value || '18:00' }, meals: { on: g('pf-meals').checked } }
+            : { absence: { on: g('pf-absence').checked, time: g('pf-absence-time').value || '10:00' } };
+        await setDoc(doc(db, "devices", token), {
+            token, userId: currentUser.id, role: currentUser.role, name: currentUser.name,
+            coachId: trainee ? (currentUser.coachId || '100') : currentUser.id,
+            tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Damascus',
+            prefs, updatedAt: Date.now()
+        }, { merge: true });
+        try { localStorage.setItem('cp_fcm', token); } catch (e) {}
+        paintPushStatus();
+        showToast("تم حفظ إعدادات التنبيهات");
+    } catch (e) { showErr("تعذر تفعيل التنبيهات: " + e.message); }
+};
+window.disablePush = async () => {
+    await removeDeviceDoc();
+    paintPushStatus();
+    showToast("تم إيقاف التنبيهات على هذا الجهاز");
+};

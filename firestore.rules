@@ -13,6 +13,13 @@ service cloud.firestore {
              && userDoc(id).get('coachId', '') == myId();
     }
     function myCoachId() { return userDoc(myId()).get('coachId', '100'); }
+    function deviceOk() {
+      return valid()
+        && request.resource.data.keys().hasOnly(['token','userId','role','name','coachId','tz','prefs','updatedAt','lastSent'])
+        && request.resource.data.userId == myId()
+        && request.resource.data.role == userDoc(myId()).role
+        && request.resource.data.coachId == (userDoc(myId()).role == 'coach' ? myId() : myCoachId());
+    }
 
     match /users/{id} {
       allow get: if isMe(id) || isAdmin() || coachOwns(id);
@@ -44,7 +51,7 @@ service cloud.firestore {
     match /workoutLogs/{logId} {
       allow create: if isMe(request.resource.data.traineeId)
         && request.resource.data.coachId == myCoachId()
-        && request.resource.data.keys().hasOnly(['traineeId','traineeName','day','date','timestamp','volume','setsDone','note','details','coachId']);
+        && request.resource.data.keys().hasOnly(['traineeId','uid','traineeName','day','date','timestamp','volume','setsDone','note','details','coachId']);
       allow read: if isAdmin()
         || (valid() && resource.data.traineeId == myId())
         || (isCoach() && resource.data.coachId == myId());
@@ -65,6 +72,13 @@ service cloud.firestore {
       allow read: if isCoach();
       allow create: if isCoach() && request.resource.data.get('ownerId', '') == myId();
       allow update, delete: if isAdmin() || (isCoach() && resource.data.get('ownerId', '') == myId());
+    }
+
+    match /devices/{token} {
+      allow get: if valid() && (resource == null || resource.data.userId == myId());
+      allow create: if deviceOk() && request.resource.data.token == token;
+      allow update: if deviceOk() && resource.data.userId == myId();
+      allow delete: if valid() && resource.data.userId == myId();
     }
 
     match /exerciseLib/{eid} {

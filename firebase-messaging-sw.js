@@ -18,7 +18,7 @@ messaging.onBackgroundMessage((payload) => {
     const d = payload.data || {};
     return self.registration.showNotification(d.title || 'كوتش برو', {
         body: d.body || '',
-        icon: 'icons/icon-192.png',
+        icon: 'icon-192.png',
         tag: d.tag || 'coachpro',
         dir: 'rtl',
         lang: 'ar',

@@ -1839,7 +1839,7 @@ document.addEventListener('click', e => {
 // التنبيهات (FCM): تسجيل الـ Service Worker + حفظ الجهاز والتفضيلات في devices
 // ضع مفتاح VAPID هنا: Firebase Console ← Project settings ← Cloud Messaging ← Web Push certificates
 // ========================================================
-const VAPID_KEY = '';
+const VAPID_KEY = 'BDQGxeDDSVds6ecqu2ZoyvUl8TpM_2puHeEeBA4KqSci38BsWrFsrO3kUJmuHE8OP9SIMuoqrBwRas9ipj-kZSk';
 let swReg = null;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('firebase-messaging-sw.js').then(r => { swReg = r; }).catch(() => {});
 

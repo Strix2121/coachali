@@ -1040,3 +1040,104 @@ html{scroll-padding-top:84px}
   #coach-stats-tab .stat-card h3{font-size:.66rem;line-height:1.35}
   #coach-stats-tab .stats-grid{gap:.5rem}
 }
+
+/* ==========================================================
+   v17: إعادة تصميم لوحة تحكم المدرب (تنسيق بصري فقط)
+   ========================================================== */
+
+/* ---- تباين أعلى للنصوص الثانوية داخل لوحة المدرب فقط ---- */
+#coach-dashboard{--text-muted:#c2c2dc}
+#coach-dashboard .text-muted{color:var(--text-muted)}
+
+/* ---- عرض الحاوية على الشاشات الكبيرة ---- */
+#coach-dashboard .container{max-width:1280px;margin:2rem auto 3rem;padding-inline:clamp(1rem,3vw,2.2rem)}
+
+/* ---- 1) شريط تنقل أفقي واحد (سطر واحد بدون التفاف) ---- */
+#coach-dashboard .coach-tabs{display:flex;flex-wrap:nowrap;align-items:stretch;gap:.4rem;width:100%;max-width:100%;padding:.45rem;margin:0 0 1.5rem;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 18px 40px -26px rgba(0,0,0,.8)}
+#coach-dashboard .coach-tabs::-webkit-scrollbar{display:none}
+#coach-dashboard .coach-tabs .tab-btn{flex:1 1 auto;flex-direction:row;justify-content:center;gap:.55rem;min-height:48px;padding:.6rem 1.15rem;border-radius:16px;font-size:.92rem;font-weight:700;line-height:1.2;white-space:nowrap;text-align:center;color:var(--text-muted);background:transparent;scroll-snap-align:center}
+#coach-dashboard .coach-tabs .tab-btn i{font-size:1rem;opacity:.85}
+#coach-dashboard .coach-tabs .tab-btn:hover{color:#fff;background:rgba(255,255,255,.08)}
+#coach-dashboard .coach-tabs .tab-btn.active{background:linear-gradient(135deg,var(--primary),var(--violet));color:#fff;box-shadow:0 12px 26px -10px var(--glow)}
+#coach-dashboard .coach-tabs .tab-btn.active i{opacity:1}
+#coach-dashboard .coach-tabs .tab-btn.hidden{display:none!important}
+#coach-dashboard .coach-tabs .badge-pill{min-width:22px;padding:.05rem .5rem;line-height:1.55;text-align:center;background:rgba(124,108,255,.3);color:#e6e2ff}
+#coach-dashboard .coach-tabs .tab-btn.active .badge-pill{background:#fff;color:var(--primary)}
+
+/* ---- ترويسة "لوحة التحكم" مع زر رئيسي واحد ---- */
+#coach-dashboard .dash-hero{align-items:center;gap:1rem 1.5rem;margin-bottom:1.3rem;padding:1.4rem 1.7rem;border-radius:26px}
+#coach-dashboard .dh-text h2{font-size:clamp(1.4rem,2.4vw,1.9rem);font-weight:900}
+#coach-dashboard .dh-text p{color:#cdcde6}
+#coach-dashboard .dh-actions{display:flex;flex:0 0 auto}
+#coach-dashboard .dh-actions .dh-add{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;min-height:52px;padding:.8rem 1.7rem;border:0;border-radius:16px;font-size:1rem;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--primary),var(--violet));box-shadow:0 16px 32px -12px var(--glow)}
+#coach-dashboard .dh-actions .dh-add i{color:#fff;font-size:.95rem}
+#coach-dashboard .dh-actions .dh-add:hover{background:linear-gradient(135deg,var(--primary),var(--violet));filter:brightness(1.12);transform:translateY(-3px);box-shadow:0 22px 40px -12px var(--glow)}
+
+/* ---- 2) بطاقات الإحصائيات: ثلاث بطاقات متساوية في صف واحد (زجاجية) ---- */
+#coach-stats-tab .stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem;margin-bottom:.8rem}
+#coach-stats-tab .stat-card{--c1:var(--primary);--c2:var(--violet);position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ic num" "ic lbl";column-gap:1.15rem;row-gap:.15rem;align-items:center;padding:1.6rem 1.5rem 1.35rem;border-radius:26px;overflow:hidden;background:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.04) 55%,rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 26px 50px -32px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.09)}
+#coach-stats-tab .stat-card:nth-child(2){--c1:#12c9a8;--c2:var(--teal)}
+#coach-stats-tab .stat-card:nth-child(3){--c1:#ff9d2e;--c2:#ffd166}
+#coach-stats-tab .stat-card::after{content:"";position:absolute;inset-inline:0;top:0;height:4px;background:linear-gradient(90deg,var(--c1),var(--c2));opacity:.95}
+#coach-stats-tab .stat-card:hover{transform:translateY(-4px)}
+#coach-stats-tab .stat-icon{grid-area:ic;width:62px;height:62px;margin:0;border-radius:20px;font-size:1.45rem;background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:0 14px 26px -12px var(--c1)}
+#coach-stats-tab .stat-ring::before{background:#1b1b2b}
+#coach-stats-tab .stat-number{grid-area:num;align-self:end;font-size:clamp(2.4rem,3.6vw,3.4rem);font-weight:900;line-height:1;letter-spacing:-.02em;color:#fff;background:linear-gradient(180deg,#fff 30%,#cfc9ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#coach-stats-tab .stat-card h3{grid-area:lbl;align-self:start;margin-top:.45rem;font-size:.92rem;font-weight:700;color:#d6d6ee}
+
+/* ---- 3) تقدم المشتركين: شبكة أعمدة تلقائية ---- */
+#coach-stats-tab>h3{margin-top:2.4rem}
+#coach-progress{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:1.2rem;align-items:stretch}
+#coach-progress>.card{display:flex;flex-direction:column;gap:1rem;padding:1.4rem;border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.1)}
+#coach-progress .prog-top{margin:0;gap:.8rem}
+#coach-progress .prog-top h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.12rem;font-weight:800;color:#fff}
+#coach-progress .tag-success{flex:none;display:inline-flex;align-items:center;gap:.45rem;padding:.3rem .85rem;font-size:.76rem;background:rgba(25,227,192,.14);border:1px solid rgba(25,227,192,.32)}
+#coach-progress .tag-success::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px rgba(25,227,192,.22)}
+#coach-progress .prog-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}
+#coach-progress .prog-grid>div{display:flex;flex-direction:column;align-items:center;gap:.3rem;padding:.85rem .3rem .75rem;border-radius:16px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.07)}
+#coach-progress .prog-grid strong{font-size:1.3rem;line-height:1.15}
+#coach-progress .prog-grid span{font-size:.72rem;line-height:1.4;color:var(--text-muted)}
+#coach-progress .mbar-bg{height:10px;margin-top:0}
+#coach-progress .card>p.text-muted{margin:0;padding-top:.8rem;font-size:.82rem;border-top:1px dashed rgba(255,255,255,.14)}
+
+/* ---- 4) أحدث تقارير التمارين: رأس موحد + شبكة بطاقات ---- */
+#coach-stats-tab .logs-head{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:1rem;margin:2.6rem 0 1.2rem;padding:.9rem 1.2rem;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+#coach-stats-tab .logs-head h3{display:flex;align-items:center;gap:.6rem;min-width:0;margin:0;font-size:1.1rem;font-weight:900}
+#coach-stats-tab .logs-head h3::before{content:"";flex:none;width:4px;height:1.1em;border-radius:3px;background:linear-gradient(var(--primary),var(--teal))}
+#coach-stats-tab .logs-head select{flex:0 1 260px;width:auto;min-width:0;min-height:44px;padding:.55rem .9rem;border-radius:14px}
+#workout-logs-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:.9rem}
+#workout-logs-list>.log-card{margin:0;background:rgba(255,255,255,.06)}
+#workout-logs-list>p{grid-column:1/-1}
+
+/* ---- الجوال: نفس التصميم بدون تمويه ثقيل، والتبويبات بسطر واحد قابل للتمرير ---- */
+@media (max-width:767px){
+  #coach-dashboard .container{margin-top:1rem}
+  #coach-dashboard .coach-tabs{display:flex;flex-wrap:nowrap;gap:.35rem;padding:.35rem;margin-bottom:1.1rem;overflow-x:auto;border-radius:18px;-webkit-backdrop-filter:none;backdrop-filter:none;background:#161622}
+  #coach-dashboard .coach-tabs .tab-btn{flex:0 0 auto;flex-direction:row;min-height:44px;padding:.5rem .95rem;font-size:.84rem;white-space:nowrap}
+  #coach-dashboard .coach-tabs .tab-btn i{font-size:.95rem}
+
+  #coach-dashboard .dash-hero{padding:1.1rem;border-radius:22px}
+  #coach-dashboard .dh-actions{display:flex;width:100%}
+  #coach-dashboard .dh-actions .dh-add{width:100%;min-height:50px;font-size:.95rem}
+
+  #coach-stats-tab .stats-grid{gap:.55rem}
+  #coach-stats-tab .stat-card{grid-template-columns:1fr;grid-template-areas:"ic" "num" "lbl";justify-items:center;row-gap:.2rem;padding:1rem .35rem .85rem;border-radius:20px;text-align:center;background:linear-gradient(160deg,#1f1f31,#14141f);-webkit-backdrop-filter:none;backdrop-filter:none}
+  #coach-stats-tab .stat-icon{width:42px;height:42px;margin-bottom:.3rem;border-radius:14px;font-size:1.05rem}
+  #coach-stats-tab .stat-number{align-self:auto;font-size:1.65rem}
+  #coach-stats-tab .stat-card h3{margin-top:0;font-size:.68rem;line-height:1.35}
+
+  #coach-stats-tab>h3{margin-top:1.8rem}
+  #coach-progress{gap:.9rem}
+  #coach-progress>.card{padding:1.1rem;border-radius:22px;background:linear-gradient(160deg,#1b1b2c,#13131e)}
+  #coach-progress .prog-top h3{font-size:1.05rem}
+
+  #coach-stats-tab .logs-head{gap:.6rem;margin:2rem 0 1rem;padding:.7rem .8rem;border-radius:18px}
+  #coach-stats-tab .logs-head h3{flex:1 1 auto;font-size:.95rem}
+  #coach-stats-tab .logs-head select{flex:0 1 150px;width:auto;font-size:16px}
+  #workout-logs-list>.log-card{background:#181826}
+}
+@media (max-width:380px){
+  #coach-stats-tab .stat-number{font-size:1.4rem}
+  #coach-progress .prog-grid strong{font-size:1.1rem}
+}
+@media (hover:none){#coach-stats-tab .stat-card:hover,#coach-progress>.card:hover{transform:none}}

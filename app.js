@@ -1,6 +1,6 @@
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { 
-    getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, orderBy, where 
+    getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, orderBy, where, writeBatch 
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import {
     getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword,
@@ -42,12 +42,12 @@ const AUTH_ERR = {
     'auth/weak-password': 'كلمة المرور ضعيفة (6 أحرف على الأقل)'
 };
 
-async function provisionAccount(id, password, writeDocs) {
+async function provisionAccount(id, password, writeDocs, emailId = id) {
     const sec = initializeApp(firebaseConfig, 'sec-' + Date.now());
     const secAuth = getAuth(sec);
     let cred = null;
     try {
-        cred = await createUserWithEmailAndPassword(secAuth, toEmail(id), password);
+        cred = await createUserWithEmailAndPassword(secAuth, toEmail(emailId), password);
         await writeDocs(cred.user.uid);
     } catch (e) {
         if (cred) await cred.user.delete().catch(() => {});
@@ -166,6 +166,17 @@ window.handleLogin = async (event) => {
     if (btn) { btn.disabled = true; btn.textContent = 'جاري الدخول...'; }
     try { await doLogin(event); } finally { if (btn) { btn.disabled = false; btn.textContent = label; } }
 };
+// بعد تغيير كلمة المرور من الموقع يُنشأ حساب جديد بإيميل id.N@ ويُسجَّل رقم النسخة N في authVer/{id}
+async function signInFlexible(id, pass) {
+    try { return await signInWithEmailAndPassword(auth, toEmail(id), pass); }
+    catch (err) {
+        if (!['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(err.code) || !ID_RE.test(id)) throw err;
+        let n = 0;
+        try { const v = await getDoc(doc(db, "authVer", id)); n = v.exists() ? (parseInt(v.data().n) || 0) : 0; } catch (e) {}
+        if (n < 2) throw err;
+        return await signInWithEmailAndPassword(auth, toEmail(`${id}.${n}`), pass);
+    }
+}
 const doLogin = async (event) => {
     event.preventDefault();
     if (!FIREBASE_READY) return showErr("فايربيس غير مربوط بعد — ضع مفاتيح مشروعك في firebaseConfig داخل app.js");
@@ -175,7 +186,7 @@ const doLogin = async (event) => {
     if (!id) return vErr('sub-id', 'أدخل رقم الاشتراك');
     if (!pass) return vErr('sub-pass', 'أدخل كلمة المرور');
     try {
-        await signInWithEmailAndPassword(auth, toEmail(id), pass);
+        await signInFlexible(id, pass); // يكمل onAuthStateChanged الدخول
     } catch (err) {
         console.error("Login Error:", err.code, err.message);
         showErr(AUTH_ERR[err.code] || "خطأ في تسجيل الدخول: " + err.message);
@@ -1123,9 +1134,51 @@ window.copyLogin = async (id) => {
     try { await navigator.clipboard.writeText(`رقم الاشتراك: ${u.id}`); showToast("نُسخ رقم الاشتراك — كلمات المرور لم تعد تُخزَّن أو تُعرض"); }
     catch (e) { showErr("تعذر النسخ"); }
 };
+// ---- تغيير كلمات المرور من الموقع (عبر Cloudflare Worker يحمل مفتاح الإدارة) ----
+// ضع رابط الـ Worker هنا بعد نشره، مثال: https://coachpro-admin.xxxx.workers.dev
+const ADMIN_API = '';
+async function adminCall(body) {
+    const tok = await auth.currentUser.getIdToken(true);
+    const r = await fetch(ADMIN_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || ('خطأ ' + r.status));
+    return j;
+}
+// بدون Worker: ننشئ حساب Auth جديداً بكلمة المرور الجديدة ونربطه بمستند المشترك، فيُبطَل الحساب القديم تلقائياً
+async function replaceAccountPassword(id, pw) {
+    let cur = 1;
+    try { const vs = await getDoc(doc(db, "authVer", id)); if (vs.exists()) cur = parseInt(vs.data().n) || 1; } catch (e) {}
+    for (let n = cur + 1; n <= cur + 6; n++) {
+        try {
+            await provisionAccount(id, pw, async (uid) => {
+                const b = writeBatch(db);
+                b.set(doc(db, "authVer", id), { n });
+                b.update(doc(db, "users", id), { uid, mustChange: true });
+                await b.commit();
+            }, `${id}.${n}`);
+            return;
+        } catch (e) { if (e.code !== 'auth/email-already-in-use') throw e; }
+    }
+    throw new Error('تعذر إنشاء نسخة جديدة للحساب، أعد المحاولة');
+}
+async function resetAccountPassword(id, name, role) {
+    if (id === currentUser.id) return showErr("غيّر كلمة مرورك أنت من صفحة الإعدادات");
+    const typed = window.prompt(`كلمة المرور الجديدة لـ ${name}\n(اتركها فارغة لتوليد كلمة تلقائية — 6 أحرف على الأقل):`, '');
+    if (typed === null) return;
+    let pw = typed.trim();
+    if (!pw) { do { pw = genPass(); } while (passRuleErr(pw, role)); }
+    const bad = passRuleErr(pw, role);
+    if (bad) return showErr(bad);
+    try {
+        if (ADMIN_API) await adminCall({ action: 'resetPassword', targetId: id, newPassword: pw });
+        else await replaceAccountPassword(id, pw);
+        try { await navigator.clipboard.writeText(`رقم الاشتراك: ${id}\nكلمة المرور: ${pw}`); } catch (e) {}
+        showToast(`تم تغيير كلمة مرور ${name} — الرقم ${id} وكلمة المرور الجديدة ${pw} (نُسخت للحافظة، وسيُطلب منه تغييرها عند الدخول)`, 'ok', 12000);
+    } catch (e) { showErr(AUTH_ERR[e.code] || ("تعذر تغيير كلمة المرور: " + e.message)); }
+}
 window.resetPass = (id) => {
     const u = findT(id); if (!u) return;
-    window.prompt(`لتغيير كلمة مرور ${u.name} شغّل هذا الأمر على جهاز الإدارة (انسخه):`, `node admin-tools.mjs reset ${id} <كلمة-جديدة>`);
+    resetAccountPassword(id, u.name, 'trainee');
 };
 window.deleteTrainee = async (id) => {
     const u = findT(id); if (!u) return;
@@ -1434,17 +1487,17 @@ onAuthStateChanged(auth, async (fb) => {
     if (entering || currentUser?._uid === fb.uid) return;
     entering = true;
     try {
-        const userId = fb.email.split('@')[0];
+        const userId = fb.email.split('@')[0].split('.')[0];
         const snap = await getDoc(doc(db, "users", userId));
         if (!snap.exists()) throw new Error('ملف المستخدم غير موجود، تواصل مع المدرب');
         const data = snap.data();
         if (!data.uid) throw new Error('حسابك غير مفعّل بعد، تواصل مع المدرب');
-        if (data.uid !== fb.uid) throw new Error('عدم تطابق معرف الحساب، تواصل مع المدرب');
+        if (data.uid !== fb.uid) throw new Error('تم تغيير كلمة مرور هذا الحساب، استخدم كلمة المرور الجديدة');
         currentUser = { ...data, _uid: fb.uid };
         setupAppView();
     } catch (e) {
         console.error("Auth State Error:", e);
-        showErr(e.code === 'permission-denied' ? 'حسابك غير مفعّل بعد، تواصل مع المدرب' : "تعذر تحميل حسابك: " + e.message);
+        showErr(e.code === 'permission-denied' ? 'تعذّر الدخول بهذا الحساب. إن غيّر مدربك كلمة مرورك فاستخدم الكلمة الجديدة، أو تواصل معه.' : "تعذر تحميل حسابك: " + e.message);
         await signOut(auth).catch(() => {});
     } finally { entering = false; }
 });
@@ -1656,9 +1709,7 @@ window.admAddCoach = async () => {
     try { await createCoach(g('ac-name'), g('ac-id'), g('ac-pass')); showToast("تم إنشاء حساب المدرب"); renderAdmin(); }
     catch (e) { showErr(AUTH_ERR[e.code] || e.message); }
 };
-window.admCoachPass = (id) => {
-    window.prompt("لتغيير كلمة المرور شغّل هذا الأمر على جهاز الإدارة (انسخه):", `node admin-tools.mjs reset ${id} <كلمة-جديدة>`);
-};
+window.admCoachPass = (id) => { resetAccountPassword(id, `المدرب ${id}`, 'coach'); };
 window.admCoachDel = async (id) => {
     if (!confirm("حذف هذا المدرب؟ سيُنقل متدربوه وتقاريرهم إلى حسابك الرئيسي.")) return;
     try {

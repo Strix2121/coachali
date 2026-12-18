@@ -19,7 +19,11 @@ async function canSignIn(id, password) {
   });
   return r.ok;
 }
-const authOf = async (id) => { try { return await auth.getUserByEmail(email(id)); } catch { return null; } };
+// الحساب الفعلي للمشترك: حسب uid المسجّل في مستنده (يتغير بعد "تغيير كلمة المرور" من الموقع)، وإلا بالإيميل الأساسي
+const authOf = async (id) => {
+  try { const s = await db.doc(`users/${id}`).get(); const uid = s.exists && s.data().uid; if (uid) return await auth.getUser(uid); } catch {}
+  try { return await auth.getUserByEmail(email(id)); } catch { return null; }
+};
 
 // 1) إنشاء حساب Auth وربط uid — بدون حذف pass (التطبيق القديم يبقى شغالاً)
 async function link(ids) {
@@ -99,15 +103,23 @@ async function purge(ids, yes) {
 
 async function reset(id, pass) {
   if (!id || !pass || pass.length < 6) throw new Error('الاستخدام: reset <id> <كلمة مرور 6 أحرف+>');
-  const u = await auth.getUserByEmail(email(id));
+  const u = await authOf(id);
+  if (!u) throw new Error('لا يوجد حساب Auth لهذا الرقم');
   await auth.updateUser(u.uid, { password: pass });
   await auth.revokeRefreshTokens(u.uid);
   await db.doc(`users/${id}`).update({ mustChange: true });
   console.log('تم تغيير كلمة مرور', id);
 }
 async function del(id) {
-  try { await auth.deleteUser((await auth.getUserByEmail(email(id))).uid); console.log('حُذف حساب Auth:', id); }
-  catch (e) { console.log('لا يوجد حساب Auth لهذا الرقم'); }
+  // يحذف الحساب الحالي وكل النسخ القديمة (id.2 ... id.10) التي نتجت عن تغيير كلمة المرور من الموقع
+  const uids = new Set();
+  const cur = await authOf(id); if (cur) uids.add(cur.uid);
+  for (const e of [email(id), ...Array.from({ length: 9 }, (_, i) => `${id}.${i + 2}@coachpro.app`)]) {
+    try { uids.add((await auth.getUserByEmail(e)).uid); } catch {}
+  }
+  for (const u of uids) await auth.deleteUser(u);
+  await db.doc(`authVer/${id}`).delete().catch(() => {});
+  console.log(uids.size ? `حُذف ${uids.size} حساب Auth للرقم ${id}` : 'لا يوجد حساب Auth لهذا الرقم');
 }
 
 const args = process.argv.slice(2), cmd = args[0], rest = args.slice(1).filter(a => !a.startsWith('--'));

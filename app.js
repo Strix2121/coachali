@@ -1,15 +1,12 @@
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { 
-    getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, orderBy, where, writeBatch 
+import {
+    getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, orderBy, where, updateDoc, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import {
     getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword,
     updatePassword, reauthenticateWithCredential, EmailAuthProvider
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
-// ========================================================
-// إعدادات مشروع فايربيس
-// ========================================================
 const firebaseConfig = {
     apiKey: "AIzaSyAUpUPpURmryrW8f6HpzMN4iCrAEPJ3_QI",
     authDomain: "coach-ali.firebaseapp.com",
@@ -24,10 +21,8 @@ const db = getFirestore(app);
 const auth = getAuth(app);
 const FIREBASE_READY = !firebaseConfig.apiKey.includes("ضع");
 
-// حماية من حقن HTML في النصوص القادمة من المستخدمين
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
-// ---- المصادقة: رقم الاشتراك يتحول إلى إيميل داخلي ----
 const toEmail = (id) => `${String(id).trim().toLowerCase()}@coachpro.app`;
 const ID_RE = /^[a-z0-9]{2,12}$/;
 const ID_MSG = 'رقم الاشتراك: 2 إلى 12 حرفاً إنجليزياً صغيراً أو رقماً، بدون مسافات أو رموز';
@@ -42,12 +37,12 @@ const AUTH_ERR = {
     'auth/weak-password': 'كلمة المرور ضعيفة (6 أحرف على الأقل)'
 };
 
-async function provisionAccount(id, password, writeDocs, emailId = id) {
+async function provisionAccount(id, password, writeDocs) {
     const sec = initializeApp(firebaseConfig, 'sec-' + Date.now());
     const secAuth = getAuth(sec);
     let cred = null;
     try {
-        cred = await createUserWithEmailAndPassword(secAuth, toEmail(emailId), password);
+        cred = await createUserWithEmailAndPassword(secAuth, toEmail(id), password);
         await writeDocs(cred.user.uid);
     } catch (e) {
         if (cred) await cred.user.delete().catch(() => {});
@@ -58,7 +53,6 @@ async function provisionAccount(id, password, writeDocs, emailId = id) {
     }
 }
 
-// متغيرات الحالة
 let currentUser = null;
 let currentUserProgram = {};
 let previousPerformance = {};
@@ -68,7 +62,6 @@ let selectedClientId = null;
 let selectedClientProgram = {};
 let selectedEditorDay = "";
 
-// مؤقتات الجلسة والراحة
 let sessionSeconds = 0;
 let sessionClockInterval = null;
 let restInterval = null;
@@ -85,7 +78,6 @@ function showToast(message, type = 'ok', ms = 3600) {
 }
 const showErr = (m) => showToast(m, 'error');
 
-// --- التحكم بالنوافذ ---
 window.openLoginModal = () => openModal('login-modal');
 window.openAddClientModal = () => {
     const f = document.querySelector('#add-client-modal form'); f.reset(); vClear(f);
@@ -98,7 +90,6 @@ window.openJoinModal = (pkg) => {
     openModal('join-modal');
 };
 
-// --- حاسبة السعرات في الصفحة الرئيسية ---
 window.calculateCalories = (e) => { e.preventDefault(); calcCalories(true); };
 window.paintCalc = (o) => {
     const g = id => document.getElementById(id);
@@ -160,23 +151,11 @@ window.submitJoinRequest = async (e) => {
     } catch (err) { showErr("تعذر إرسال الطلب: " + err.message); }
 };
 
-// --- تسجيل الدخول (Firebase Auth) ---
 window.handleLogin = async (event) => {
     const btn = event.submitter, label = btn?.textContent;
     if (btn) { btn.disabled = true; btn.textContent = 'جاري الدخول...'; }
     try { await doLogin(event); } finally { if (btn) { btn.disabled = false; btn.textContent = label; } }
 };
-// بعد تغيير كلمة المرور من الموقع يُنشأ حساب جديد بإيميل id.N@ ويُسجَّل رقم النسخة N في authVer/{id}
-async function signInFlexible(id, pass) {
-    try { return await signInWithEmailAndPassword(auth, toEmail(id), pass); }
-    catch (err) {
-        if (!['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(err.code) || !ID_RE.test(id)) throw err;
-        let n = 0;
-        try { const v = await getDoc(doc(db, "authVer", id)); n = v.exists() ? (parseInt(v.data().n) || 0) : 0; } catch (e) {}
-        if (n < 2) throw err;
-        return await signInWithEmailAndPassword(auth, toEmail(`${id}.${n}`), pass);
-    }
-}
 const doLogin = async (event) => {
     event.preventDefault();
     if (!FIREBASE_READY) return showErr("فايربيس غير مربوط بعد — ضع مفاتيح مشروعك في firebaseConfig داخل app.js");
@@ -186,7 +165,7 @@ const doLogin = async (event) => {
     if (!id) return vErr('sub-id', 'أدخل رقم الاشتراك');
     if (!pass) return vErr('sub-pass', 'أدخل كلمة المرور');
     try {
-        await signInFlexible(id, pass); // يكمل onAuthStateChanged الدخول
+        await signInWithEmailAndPassword(auth, toEmail(id), pass);
     } catch (err) {
         console.error("Login Error:", err.code, err.message);
         showErr(AUTH_ERR[err.code] || "خطأ في تسجيل الدخول: " + err.message);
@@ -213,6 +192,7 @@ function setupAppView() {
 window.logout = async () => {
     await flushSave().catch(() => {});
     await removeDeviceDoc();
+    if (unsubProgram) { unsubProgram(); unsubProgram = null; }
     currentUser = null;
     clearInterval(sessionClockInterval);
     sessionRunning = false;
@@ -231,9 +211,6 @@ window.logout = async () => {
     try { await signOut(auth); } catch (e) {}
 };
 
-// ========================================================
-// تطبيق المتدرب الاحترافي (Workout App Logic)
-// ========================================================
 let currentWeek = 1;
 let weekData = {};
 let saveTimer = null, pendingSave = null;
@@ -270,16 +247,49 @@ async function loadTraineeApp() {
     const progSnap = await getDoc(doc(db, "programs", currentUser.id));
     currentUserProgram = progSnap.exists() ? (progSnap.data().days || {}) : {};
     previousPerformance = progSnap.exists() ? (progSnap.data().lastWeights || {}) : {};
+    watchProgram();
     const days = Object.keys(currentUserProgram);
-    if (days.length === 0) {
-        document.getElementById('trainee-day-tabs').innerHTML = '';
-        document.getElementById('workout-container').innerHTML = '<div class="rest-day"><i class="fa-solid fa-hourglass-start"></i>لم يقم المدرب بتعيين جدولك التدريبي بعد.</div>';
-        return;
-    }
+    if (days.length === 0) { showNoProgram(); return; }
     currentTraineeDay = days[0];
     currentWeek = 1;
     await loadWeek();
 }
+
+let unsubProgram = null;
+
+function showNoProgram() {
+    document.getElementById('trainee-day-tabs').innerHTML = '';
+    document.getElementById('workout-container').innerHTML = '<div class="rest-day"><i class="fa-solid fa-hourglass-start"></i>لم يقم المدرب بتعيين جدولك التدريبي بعد.</div>';
+    activeExercisesState = [];
+    updateDaySummary();
+}
+
+async function applyProgramSnapshot(snap) {
+    try {
+        const days = snap.exists() ? (snap.data().days || {}) : {};
+        previousPerformance = snap.exists() ? (snap.data().lastWeights || {}) : {};
+        if (JSON.stringify(days) === JSON.stringify(currentUserProgram)) return;
+        const wasEmpty = !Object.keys(currentUserProgram).length;
+        currentUserProgram = days;
+        const names = Object.keys(days);
+        if (!names.length) { showNoProgram(); return; }
+        if (!(currentTraineeDay in days)) currentTraineeDay = names[0];
+        showToast("حدّث المدرب برنامجك");
+        if (wasEmpty) { currentWeek = currentWeek || 1; await loadWeek(); return; }
+        renderDayTabs();
+        loadDayExercisesState();
+    } catch (e) {}
+}
+
+function watchProgram() {
+    if (unsubProgram) unsubProgram();
+    unsubProgram = onSnapshot(doc(db, "programs", currentUser.id), applyProgramSnapshot, () => {});
+}
+
+document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !currentUser || currentUser.role !== 'trainee') return;
+    try { await applyProgramSnapshot(await getDoc(doc(db, "programs", currentUser.id))); } catch (e) {}
+});
 
 async function loadWeek() {
     document.getElementById('week-label').textContent = `الأسبوع ${currentWeek}`;
@@ -401,7 +411,6 @@ window.toggleSession = () => {
     }, 1000);
 };
 
-// --- مؤقت الراحة العائم ---
 let restEnd = 0;
 function startFloatingTimer(seconds) {
     clearInterval(restInterval);
@@ -456,7 +465,6 @@ function playBeepSound() {
     } catch (e) {}
 }
 
-// --- حفظ الجلسة وإرسالها للمدرب في السحابة ---
 window.finishWorkout = async () => {
     let completedSets = 0;
     let totalVolume = 0;
@@ -512,7 +520,6 @@ window.finishWorkout = async () => {
     }
 };
 
-// --- التنقل بين شاشات تطبيق المتدرب ---
 window.switchTraineeView = async (viewName, btn) => {
     document.querySelectorAll('.b-nav-item').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
@@ -548,7 +555,7 @@ async function loadTraineeHistory() {
                 <strong>${esc(l.day)}</strong>
                 <span class="text-muted">${esc(l.date)}</span>
             </div>
-            <p class="mt-half" style="color:var(--primary); font-weight:700;">الحجم المرفوع: ${l.volume?.toLocaleString('en-US') || 0} كغ (${l.setsDone} جولات)</p>
+            <p class="mt-half" style="color:var(--primary); font-weight:700;">الحجم المرفوع: ${num(l.volume).toLocaleString('en-US')} كغ (${num(l.setsDone)} جولات)</p>
             <p class="text-muted mt-half">${esc(l.details)}</p>
         </div>
     `).join('');
@@ -569,9 +576,6 @@ window.calculate1RM = () => {
         + (r > 12 ? '<p class="text-muted" style="grid-column:1/-1">الدقة أقل عند أكثر من 12 تكراراً</p>' : '');
 };
 
-// ========================================================
-// لوحة تحكم المدرب (إدارة حية عبر السحابة)
-// ========================================================
 async function renderCoachDashboard() {
     document.getElementById('admin-tab-btn').classList.toggle('hidden', !isAdmin());
     try { await loadCoachDashboard(); } catch (e) { showErr("تعذر تحميل لوحة المدرب: " + e.message); }
@@ -610,7 +614,7 @@ async function loadCoachDashboard() {
     renderRoster();
     renderIdleAlert();
 
-    document.getElementById('join-requests-list').innerHTML = requests.length === 0 
+    document.getElementById('join-requests-list').innerHTML = requests.length === 0
         ? '<p class="text-muted">لا توجد طلبات اشتراك جديدة.</p>'
         : requests.map(req => `
             <div class="card">
@@ -773,8 +777,14 @@ window.addExerciseToClient = async () => {
 };
 
 window.removeExercise = async (index) => {
-    selectedClientProgram[selectedEditorDay].splice(index, 1);
-    await syncProgramToCloud();
+    const removed = selectedClientProgram[selectedEditorDay].splice(index, 1);
+    try {
+        await syncProgramToCloud();
+        showToast("تم حذف التمرين من برنامج المتدرب");
+    } catch (e) {
+        selectedClientProgram[selectedEditorDay].splice(index, 0, ...removed);
+        showErr("تعذر الحذف: " + e.message);
+    }
     renderEditorExercises();
 };
 
@@ -787,12 +797,9 @@ async function syncProgramToCloud() {
         uid: clientUid,
         days: selectedClientProgram,
         lastWeights: lastWeights
-    }, { merge: true });
+    });
 }
 
-// ========================================================
-// تفاعلات الواجهة (حركة، توهج، إغلاق النوافذ)
-// ========================================================
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal:not(.no-dismiss)').forEach(m => m.classList.add('hidden')); });
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && !m.classList.contains('no-dismiss')) m.classList.add('hidden'); }));
 window.addEventListener('scroll', () => document.getElementById('main-navbar').classList.toggle('scrolled', window.scrollY > 10), { passive: true });
@@ -812,10 +819,6 @@ document.querySelectorAll('#landing-page .card, #landing-page .section-header-ce
     revealObserver.observe(el);
 });
 
-
-// ========================================================
-// قوالب المدرب وبنك التمارين (قابلة للتعديل بعد التطبيق)
-// ========================================================
 const LIB = {
     "صدر": [["ضغط بار مستوي",4,"8-10",120],["ضغط دمبل مائل للأعلى",4,"8-12",90],["تجميع كيبل",3,"12-15",60],["تجميع دمبل",3,"10-12",90],["ضغط جهاز",3,"10-12",90],["متوازي (Dips)",3,"8-12",90]],
     "ظهر": [["سحب أمامي واسع",4,"10-12",90],["تجديف بار",4,"8-10",120],["تجديف كيبل جالس",3,"10-12",90],["سحب ذراع مستقيم",3,"12-15",60],["رفعة ميتة",3,"5-6",180],["عقلة",3,"6-10",120]],
@@ -923,19 +926,23 @@ window.moveEx = async (i, d) => {
 window.removeCurrentDay = async () => {
     if (Object.keys(selectedClientProgram).length < 2) return showErr("لازم يبقى يوم واحد على الأقل");
     if (!confirm(`حذف «${selectedEditorDay}» بكل تمارينه؟`)) return;
-    delete selectedClientProgram[selectedEditorDay];
+    const dayName = selectedEditorDay, removedDay = selectedClientProgram[dayName];
+    delete selectedClientProgram[dayName];
     selectedEditorDay = Object.keys(selectedClientProgram)[0];
-    await syncProgramToCloud();
+    try {
+        await syncProgramToCloud();
+        showToast("تم حذف اليوم من برنامج المتدرب");
+    } catch (e) {
+        selectedClientProgram[dayName] = removedDay;
+        selectedEditorDay = dayName;
+        showErr("تعذر الحذف: " + e.message);
+    }
     renderEditorDays(); renderEditorExercises();
 };
 
-
-// ========================================================
-// إحصائيات وسعرات (المتدرب + المدرب)
-// ========================================================
 const DEF_T0 = { kcal: 2200, p: 160, c: 250, f: 70 };
 let DEF_T = { ...DEF_T0 };
-const getTargets = (u) => ({ ...DEF_T, ...(u?.targets || {}) });
+const getTargets = (u) => { const t = { ...DEF_T, ...(u?.targets || {}) }; ['kcal', 'p', 'c', 'f'].forEach(k => { t[k] = num(t[k]) || num(DEF_T[k]); }); return t; };
 const num = (v) => parseFloat(v) || 0;
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const nutRef = (id, key) => doc(db, "nutrition", `${id}_${key}`);
@@ -1011,15 +1018,15 @@ async function loadTraineeStats() {
     } catch (e) { box.innerHTML = '<div class="card">تعذر تحميل الإحصائيات.</div>'; return; }
     logs.sort((a, b) => a.timestamp - b.timestamp);
     const wk = Date.now() - 7 * 864e5, l7 = logs.filter(l => l.timestamp > wk);
-    const best = logs.reduce((a, l) => Math.max(a, l.volume || 0), 0);
+    const best = logs.reduce((a, l) => Math.max(a, num(l.volume)), 0);
     const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - (6 - i) * 864e5));
-    const kc = await Promise.all(days.map(async d => { try { const sn = await getDoc(nutRef(currentUser.id, dayKey(d))); return sn.exists() ? (sn.data().kcal || 0) : 0; } catch (e) { return 0; } }));
+    const kc = await Promise.all(days.map(async d => { try { const sn = await getDoc(nutRef(currentUser.id, dayKey(d))); return sn.exists() ? num(sn.data().kcal) : 0; } catch (e) { return 0; } }));
     const logged = kc.filter(Boolean), avg = logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) / logged.length) : 0;
     const t = getTargets(currentUser), last8 = logs.slice(-8);
     const tile = (v, l) => `<div class="tile"><strong>${v}</strong><span>${l}</span></div>`;
     const top = Object.entries(previousPerformance).sort((a, b) => b[1] - a[1]).slice(0, 6);
-    box.innerHTML = `<div class="tiles">${tile(l7.length, 'جلسات هذا الأسبوع')}${tile(l7.reduce((a, l) => a + (l.volume || 0), 0).toLocaleString('en-US'), 'حجم الأسبوع (كغ)')}${tile(logs.length, 'إجمالي الجلسات')}${tile(Math.round(best).toLocaleString('en-US'), 'أفضل جلسة (كغ)')}</div>
-        <div class="card"><h3>حجم آخر الجلسات (كغ)</h3>${last8.length ? barsHtml(last8.map(l => l.volume || 0), last8.map(l => new Date(l.timestamp).toLocaleDateString('ar-u-nu-latn', { day: 'numeric', month: 'numeric' }))) : '<p class="text-muted mt-half">لا توجد جلسات بعد.</p>'}</div>
+    box.innerHTML = `<div class="tiles">${tile(l7.length, 'جلسات هذا الأسبوع')}${tile(l7.reduce((a, l) => a + num(l.volume), 0).toLocaleString('en-US'), 'حجم الأسبوع (كغ)')}${tile(logs.length, 'إجمالي الجلسات')}${tile(Math.round(best).toLocaleString('en-US'), 'أفضل جلسة (كغ)')}</div>
+        <div class="card"><h3>حجم آخر الجلسات (كغ)</h3>${last8.length ? barsHtml(last8.map(l => num(l.volume)), last8.map(l => new Date(l.timestamp).toLocaleDateString('ar-u-nu-latn', { day: 'numeric', month: 'numeric' }))) : '<p class="text-muted mt-half">لا توجد جلسات بعد.</p>'}</div>
         <div class="card mt-1"><h3>السعرات آخر 7 أيام</h3><p class="text-muted">الهدف ${t.kcal} · المتوسط ${avg || '—'} <span class="text-muted">(الأحمر = فوق الهدف)</span></p>${barsHtml(kc, days.map(d => d.toLocaleDateString('ar-u-nu-latn', { weekday: 'short' })), t.kcal)}</div>
         <div class="card mt-1"><h3>أفضل أوزانك المسجلة</h3>${top.length ? top.map(([n, w]) => `<div class="meal-row"><strong>${esc(n)}</strong><span class="tag-success">${w} كغ</span></div>`).join('') : '<p class="text-muted mt-half">ستظهر بعد إنهاء أول جلسة.</p>'}</div>`;
 }
@@ -1029,9 +1036,9 @@ async function renderCoachProgress(trainees, logs) {
     const wk = Date.now() - 7 * 864e5, cutoff = dayKey(new Date(wk)), nut = coachData.nut;
     box.innerHTML = trainees.length ? trainees.map(u => {
         const ls = logs.filter(l => l.traineeId === u.id), l7 = ls.filter(l => l.timestamp > wk);
-        const vol7 = l7.reduce((a, l) => a + (l.volume || 0), 0);
+        const vol7 = l7.reduce((a, l) => a + num(l.volume), 0);
         const n7 = nut.filter(n => n.traineeId === u.id && n.date >= cutoff && n.kcal > 0);
-        const avg = n7.length ? Math.round(n7.reduce((a, n) => a + n.kcal, 0) / n7.length) : 0;
+        const avg = n7.length ? Math.round(n7.reduce((a, n) => a + num(n.kcal), 0) / n7.length) : 0;
         const t = getTargets(u);
         return `<div class="card"><div class="prog-top"><h3>${esc(u.name)}</h3><span class="tag-success">${l7.length} جلسات / أسبوع</span></div>
             <div class="prog-grid"><div><strong>${vol7.toLocaleString('en-US')}</strong><span>حجم الأسبوع (كغ)</span></div><div><strong>${avg || '—'}</strong><span>متوسط السعرات / ${t.kcal}</span></div><div><strong>${ls.length}</strong><span>إجمالي الجلسات</span></div></div>
@@ -1043,7 +1050,7 @@ window.saveTargets = async () => {
     const g = (k) => parseInt(document.getElementById('tg-' + k).value) || null;
     const targets = { kcal: g('kcal'), p: g('p'), c: g('c'), f: g('f') };
     Object.keys(targets).forEach(k => targets[k] === null && delete targets[k]);
-    try { await setDoc(doc(db, "users", selectedClientId), { targets }, { merge: true }); showToast("تم حفظ الأهداف الغذائية للمتدرب"); }
+    try { await updateDoc(doc(db, "users", selectedClientId), { targets }); showToast("تم حفظ الأهداف الغذائية للمتدرب"); }
     catch (e) { showErr("تعذر الحفظ: " + e.message); }
 };
 function renderEditorStats() {
@@ -1057,10 +1064,6 @@ function renderEditorStats() {
         .map(([l, v]) => `<div><strong>${v}</strong><span>${l}</span></div>`).join('');
 }
 
-
-// ========================================================
-// قائمة المشتركين: بحث + فلتر الجنس والحالة + ترتيب + إجراءات سريعة
-// ========================================================
 let coachData = { trainees: [], logs: [], nut: [], requests: [] };
 const rosterFilter = { q: '', gender: 'all', status: 'all', sort: 'name' };
 const GENDER = { male: ['ذكر', 'fa-mars', 'g-m'], female: ['أنثى', 'fa-venus', 'g-f'] };
@@ -1073,7 +1076,7 @@ function traineeStats(u) {
     const wk = Date.now() - 7 * 864e5, cutoff = dayKey(new Date(wk));
     const ls = coachData.logs.filter(l => l.traineeId === u.id), l7 = ls.filter(l => l.timestamp > wk);
     const n7 = coachData.nut.filter(n => n.traineeId === u.id && n.date >= cutoff && n.kcal > 0);
-    return { total: ls.length, s7: l7.length, last: ls[0]?.timestamp || 0, avg: n7.length ? Math.round(n7.reduce((a, n) => a + n.kcal, 0) / n7.length) : 0 };
+    return { total: ls.length, s7: l7.length, last: ls[0]?.timestamp || 0, avg: n7.length ? Math.round(n7.reduce((a, n) => a + num(n.kcal), 0) / n7.length) : 0 };
 }
 const statusOf = (st) => st.total === 0 ? 'new' : (Date.now() - st.last > (SETTINGS.idleDays || 7) * 864e5 ? 'idle' : 'active');
 
@@ -1134,32 +1137,13 @@ window.copyLogin = async (id) => {
     try { await navigator.clipboard.writeText(`رقم الاشتراك: ${u.id}`); showToast("نُسخ رقم الاشتراك — كلمات المرور لم تعد تُخزَّن أو تُعرض"); }
     catch (e) { showErr("تعذر النسخ"); }
 };
-// ---- تغيير كلمات المرور من الموقع (عبر Cloudflare Worker يحمل مفتاح الإدارة) ----
-// ضع رابط الـ Worker هنا بعد نشره، مثال: https://coachpro-admin.xxxx.workers.dev
-const ADMIN_API = '';
+const ADMIN_API = 'https://coachali-admin.mstar661.workers.dev';
 async function adminCall(body) {
     const tok = await auth.currentUser.getIdToken(true);
     const r = await fetch(ADMIN_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || ('خطأ ' + r.status));
     return j;
-}
-// بدون Worker: ننشئ حساب Auth جديداً بكلمة المرور الجديدة ونربطه بمستند المشترك، فيُبطَل الحساب القديم تلقائياً
-async function replaceAccountPassword(id, pw) {
-    let cur = 1;
-    try { const vs = await getDoc(doc(db, "authVer", id)); if (vs.exists()) cur = parseInt(vs.data().n) || 1; } catch (e) {}
-    for (let n = cur + 1; n <= cur + 6; n++) {
-        try {
-            await provisionAccount(id, pw, async (uid) => {
-                const b = writeBatch(db);
-                b.set(doc(db, "authVer", id), { n });
-                b.update(doc(db, "users", id), { uid, mustChange: true });
-                await b.commit();
-            }, `${id}.${n}`);
-            return;
-        } catch (e) { if (e.code !== 'auth/email-already-in-use') throw e; }
-    }
-    throw new Error('تعذر إنشاء نسخة جديدة للحساب، أعد المحاولة');
 }
 async function resetAccountPassword(id, name, role) {
     if (id === currentUser.id) return showErr("غيّر كلمة مرورك أنت من صفحة الإعدادات");
@@ -1170,8 +1154,7 @@ async function resetAccountPassword(id, name, role) {
     const bad = passRuleErr(pw, role);
     if (bad) return showErr(bad);
     try {
-        if (ADMIN_API) await adminCall({ action: 'resetPassword', targetId: id, newPassword: pw });
-        else await replaceAccountPassword(id, pw);
+        await adminCall({ action: 'resetPassword', targetId: id, newPassword: pw });
         try { await navigator.clipboard.writeText(`رقم الاشتراك: ${id}\nكلمة المرور: ${pw}`); } catch (e) {}
         showToast(`تم تغيير كلمة مرور ${name} — الرقم ${id} وكلمة المرور الجديدة ${pw} (نُسخت للحافظة، وسيُطلب منه تغييرها عند الدخول)`, 'ok', 12000);
     } catch (e) { showErr(AUTH_ERR[e.code] || ("تعذر تغيير كلمة المرور: " + e.message)); }
@@ -1207,15 +1190,11 @@ window.renderLogs = () => {
                     <strong><i class="fa-solid fa-user"></i> ${esc(log.traineeName)} — ${esc(log.day)}</strong>
                     <span class="text-muted">${esc(log.date)}</span>
                 </div>
-                <p class="mt-half">الحجم: <strong>${log.volume?.toLocaleString('en-US') || 0} كغ</strong> | ${esc(log.details)}</p>
+                <p class="mt-half">الحجم: <strong>${num(log.volume).toLocaleString('en-US')} كغ</strong> | ${esc(log.details)}</p>
                 ${log.note ? `<p class="text-muted">ملاحظة المتدرب: <em>${esc(log.note)}</em></p>` : ''}
             </div>`).join('');
 };
 
-
-// ========================================================
-// إعدادات المدرب
-// ========================================================
 let SETTINGS = { siteName: 'كوتش برو', logoIcon: 'brand', coachName: '', idleDays: 7, defaults: {} };
 const LOGO_ICONS = ['brand', 'fa-dumbbell', 'fa-heart-pulse', 'fa-fire', 'fa-trophy', 'fa-medal', 'fa-person-running', 'fa-crown'];
 
@@ -1298,10 +1277,6 @@ window.copyReminder = async (id) => {
 
 if (FIREBASE_READY) loadSettings();
 
-
-// ========================================================
-// مكتبة التمارين
-// ========================================================
 const HOW = {
 "ضغط بار مستوي":["بار وبنش","متوسط","استلقِ على البنش وثبّت قدميك على الأرض|أنزل البار ببطء إلى منتصف الصدر|ادفعه للأعلى حتى تفرد المرفقين","أبقِ لوحي الكتف مشدودين للخلف والأسفل"],
 "ضغط دمبل مائل للأعلى":["دمبل وبنش مائل","مبتدئ","اضبط البنش على زاوية 30 إلى 45 درجة|أنزل الدمبلين حتى مستوى الصدر العلوي|ادفع للأعلى وقرّب الدمبلين قليلاً","لا تزد زاوية البنش عن 45 حتى لا تتحول الحركة لأكتاف"],
@@ -1477,27 +1452,23 @@ window.deleteEx = async () => {
     } catch (err) { showErr("تعذر الحذف: " + err.message); }
 };
 
-
-// ========================================================
-// إدارة جلسة المستخدم وربط UID تلقائياً عند أول دخول
-// ========================================================
 let entering = false;
 onAuthStateChanged(auth, async (fb) => {
     if (!fb) { if (currentUser) window.logout(); return; }
     if (entering || currentUser?._uid === fb.uid) return;
     entering = true;
     try {
-        const userId = fb.email.split('@')[0].split('.')[0];
+        const userId = fb.email.split('@')[0];
         const snap = await getDoc(doc(db, "users", userId));
         if (!snap.exists()) throw new Error('ملف المستخدم غير موجود، تواصل مع المدرب');
         const data = snap.data();
         if (!data.uid) throw new Error('حسابك غير مفعّل بعد، تواصل مع المدرب');
-        if (data.uid !== fb.uid) throw new Error('تم تغيير كلمة مرور هذا الحساب، استخدم كلمة المرور الجديدة');
+        if (data.uid !== fb.uid) throw new Error('تعذّر الدخول بهذا الحساب، تواصل مع المدرب');
         currentUser = { ...data, _uid: fb.uid };
         setupAppView();
     } catch (e) {
         console.error("Auth State Error:", e);
-        showErr(e.code === 'permission-denied' ? 'تعذّر الدخول بهذا الحساب. إن غيّر مدربك كلمة مرورك فاستخدم الكلمة الجديدة، أو تواصل معه.' : "تعذر تحميل حسابك: " + e.message);
+        showErr(e.code === 'permission-denied' ? 'تعذّر الدخول بهذا الحساب، تواصل مع المدرب' : "تعذر تحميل حسابك: " + e.message);
         await signOut(auth).catch(() => {});
     } finally { entering = false; }
 });
@@ -1506,8 +1477,6 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !document.querySelector('.modal:not(.hidden)')) window.closeLibrary();
 }, true);
 
-
-// ---- إضافة مدرب جديد ----
 async function createCoach(name, id, pass) {
     id = id.toLowerCase();
     if (!name || !ID_RE.test(id)) throw new Error('أدخل الاسم، ورقم دخول: ' + ID_MSG);
@@ -1524,8 +1493,6 @@ window.addCoach = async () => {
     } catch (e) { showErr(AUTH_ERR[e.code] || e.message); }
 };
 
-
-// ---- الثيم ----
 let justDone = null, justCard = null;
 function applyTheme() {
     let light = false;
@@ -1538,8 +1505,6 @@ window.toggleTheme = () => {
     applyTheme();
 };
 
-
-// ---- شريط تقدم التمرير + عدّاد الأرقام ----
 let spTick = false;
 window.addEventListener('scroll', () => {
     if (spTick) return; spTick = true;
@@ -1559,10 +1524,6 @@ document.querySelectorAll('[data-count]').forEach(el => {
     requestAnimationFrame(tick);
 });
 
-
-// ========================================================
-// لوحة الأدمن
-// ========================================================
 const isAdmin = () => !!currentUser && (currentUser.id === '100' || currentUser.admin === true);
 const DEF_LAND = {
     hero: { badge: 'تدريب علمي • متابعة لحظية', title: 'ارتقِ بمستواك البدني مع نظام تدريب رقمي متكامل', text: 'برامج تدريبية مصممة بدقة لهدفك، مربوطة بتطبيق متابعة احترافي يسجل أوزانك، يحسب حجم تدريبك، ويربطك بمدربك لحظة بلحظة.' },
@@ -1729,10 +1690,6 @@ window.admCoachDel = async (id) => {
 renderLanding();
 if (FIREBASE_READY) loadLanding();
 
-
-// ========================================================
-// إدارة الحالات والنوافذ
-// ========================================================
 function setView(v) {
     document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
     window.closeLibrary?.();
@@ -1790,10 +1747,6 @@ window.forceChangePass = async (e) => {
 calcCalories();
 calculate1RM();
 
-
-// ========================================================
-// صور التمارين
-// ========================================================
 const IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 const IMG_DB = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
 const EN = {
@@ -1871,8 +1824,6 @@ async function ensureExImages(names) {
     return true;
 }
 
-
-// ---- قائمة الهيدر على الموبايل ----
 window.toggleNavMenu = (force) => {
     const n = document.getElementById('main-navbar');
     const open = typeof force === 'boolean' ? force : !n.classList.contains('menu-open');
@@ -1885,11 +1836,6 @@ document.addEventListener('click', e => {
     if (!n.contains(e.target) || e.target.closest('.nav-links a, .nav-links button, .user-nav button')) toggleNavMenu(false);
 });
 
-
-// ========================================================
-// التنبيهات (FCM): تسجيل الـ Service Worker + حفظ الجهاز والتفضيلات في devices
-// ضع مفتاح VAPID هنا: Firebase Console ← Project settings ← Cloud Messaging ← Web Push certificates
-// ========================================================
 const VAPID_KEY = 'BDQGxeDDSVds6ecqu2ZoyvUl8TpM_2puHeEeBA4KqSci38BsWrFsrO3kUJmuHE8OP9SIMuoqrBwRas9ipj-kZSk';
 let swReg = null;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('firebase-messaging-sw.js').then(r => { swReg = r; }).catch(() => {});

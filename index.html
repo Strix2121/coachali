@@ -35,7 +35,6 @@
     </svg>
     <div id="scroll-progress"></div>
 
-    <!-- شريط التنقل العلوي -->
     <nav class="navbar" id="main-navbar">
         <div class="logo">
             <svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#cp-logo"/></svg><span class="logo-text"><b>كوتش <em>برو</em></b><small>TRAIN • TRACK • WIN</small></span>
@@ -56,9 +55,6 @@
         </div>
     </nav>
 
-    <!-- ==========================================
-         1. الموقع الشخصي للمدرب (الواجهة العامة)
-         ========================================== -->
     <main id="landing-page">
         <header class="hero">
             <div class="hero-overlay" id="hero-overlay"></div>
@@ -246,9 +242,6 @@
         <a id="wa-float" class="wa-float hidden" target="_blank" rel="noopener" title="تواصل عبر واتساب"><i class="fa-brands fa-whatsapp"></i></a>
     </main>
 
-    <!-- ==========================================
-         2. النوافذ المنبثقة (تسجيل الدخول / طلب اشتراك)
-         ========================================== -->
     <div id="login-modal" class="modal hidden">
         <div class="modal-content">
             <span class="close-btn" onclick="closeModal('login-modal')">&times;</span>
@@ -327,12 +320,8 @@
         </div>
     </div>
 
-    <!-- ==========================================
-         3. تطبيق المتدرب الاحترافي (Workout App UI)
-         ========================================== -->
     <section id="trainee-dashboard" class="trainee-app hidden">
-        
-        <!-- تبويب 1: شاشة التمرين الحي -->
+
         <header class="t-head">
             <div class="t-brand">
                 <div class="t-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#cp-logo"/></svg></div>
@@ -361,15 +350,12 @@
             </div>
         </div>
 
-
-        <!-- تبويب 2: سجل التطور والجلسات السابقة للمتدرب -->
         <div id="trainee-view-history" class="app-container hidden">
             <h2 class="app-page-title">سجل تمارينك السابقة</h2>
             <p class="text-muted mb-1">تابع التزامك والأوزان التي حققتها في الجلسات الماضية</p>
             <div id="trainee-history-list"></div>
         </div>
 
-        <!-- تبويب 3: أدوات المتدرب (حاسبة 1RM) -->
         <div id="trainee-view-tools" class="app-container hidden">
             <h2 class="app-page-title">حاسبة أقصى وزن (1RM)</h2>
             <p class="text-muted mb-1">احسب أقصى وزن يمكنك رفعه لتكرار واحد بناءً على أدائك الحالي</p>
@@ -418,7 +404,6 @@
             <div id="trainee-stats-body"></div>
         </div>
 
-        <!-- مؤقت الراحة الذكي العائم (ينبثق تلقائياً عند إتمام جولة) -->
         <div id="floating-rest-timer" class="floating-timer hidden">
             <div class="timer-top">
                 <span><i class="fa-solid fa-hourglass-half fa-spin"></i> فترة راحة</span>
@@ -432,7 +417,6 @@
             <div class="timer-progress-bg"><div class="timer-progress-bar" id="timer-bar"></div></div>
         </div>
 
-        <!-- شريط التنقل السفلي لتطبيق المتدرب -->
         <nav class="bottom-nav">
             <button class="b-nav-item active" onclick="switchTraineeView('workout', this)"><i class="fa-solid fa-heart-pulse"></i><span>التمارين</span></button>
             <button class="b-nav-item" onclick="switchTraineeView('nutrition', this)"><i class="fa-solid fa-fire"></i><span>السعرات</span></button>
@@ -442,9 +426,6 @@
         </nav>
     </section>
 
-    <!-- ==========================================
-         4. لوحة تحكم المدرب (النظام الإداري)
-         ========================================== -->
     <section id="coach-dashboard" class="app-section hidden">
         <div class="container">
             <div class="coach-tabs">
@@ -456,7 +437,6 @@
                 <button class="tab-btn hidden" id="admin-tab-btn" onclick="switchCoachTab('admin', this)"><i class="fa-solid fa-crown"></i> لوحة الأدمن</button>
             </div>
 
-            <!-- تبويب الإحصائيات والسجلات -->
             <div id="coach-stats-tab" class="tab-content">
                 <div class="dash-hero">
                     <div class="dh-text"><h2>لوحة التحكم</h2><p>نظرة سريعة على أداء مشتركيك وأهم الإجراءات</p></div>
@@ -490,7 +470,6 @@
                 <div id="workout-logs-list" class="logs-container"></div>
             </div>
 
-            <!-- تبويب إدارة المشتركين وتعديل البرامج -->
             <div id="coach-clients-tab" class="tab-content hidden">
                 <div class="section-header">
                     <h3>المشتركون <span class="text-muted" id="roster-count"></span></h3>
@@ -505,7 +484,6 @@
                 <div class="fchips" id="roster-chips"></div>
                 <div id="clients-list" class="roster"></div>
 
-                <!-- محرر البرامج المرن -->
                 <div id="program-editor" class="editor-box hidden">
                     <div class="editor-header">
                         <h3 id="editing-client-name">تعديل برنامج</h3>
@@ -562,19 +540,16 @@
                 </div>
             </div>
 
-            <!-- تبويب طلبات الاشتراك -->
             <div id="coach-requests-tab" class="tab-content hidden">
                 <h3>طلبات الاشتراك الجديدة من الموقع</h3>
                 <div id="join-requests-list" class="clients-grid mt-1"></div>
             </div>
 
-            <!-- تبويب الأدمن -->
             <div id="coach-admin-tab" class="tab-content hidden">
                 <div class="fchips" id="admin-nav"></div>
                 <div id="admin-body"></div>
             </div>
 
-            <!-- تبويب الإعدادات -->
             <div id="coach-settings-tab" class="tab-content hidden">
                 <div id="pw-warning" class="idle-alert hidden"><div class="ia-head"><i class="fa-solid fa-triangle-exclamation"></i><strong>يُنصح بتعيين كلمة مرور قوية لحسابك — غيّرها من الأسفل</strong></div></div>
                 <div class="settings-grid">
@@ -622,13 +597,9 @@
         </div>
     </section>
 
-    <!-- إشعار منبثق -->
     <div id="toast" class="toast hidden"></div>
 
-    
-    <!-- ==========================================
-         مكتبة التمارين (صفحة مشتركة للمدرب والمتدرب)
-         ========================================== -->
+
     <div id="lib-page" class="lib-page hidden">
         <div class="lib-top">
             <button class="lib-back" onclick="closeLibrary()"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
@@ -690,6 +661,6 @@
         </div>
     </div>
 
-    <script type="module" src="app.js?v=11"></script>
+    <script type="module" src="app.js?v=15"></script>
 </body>
 </html>
